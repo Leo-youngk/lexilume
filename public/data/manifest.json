@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "version": "v2.1-5dcd5bcfd098",
+  "builtAt": "2026-11-29T04:17:09.351Z",
+  "upstreamRepo": "designfuchen/word-atlas",
+  "upstreamCommit": "0f1bae41fe5428f0f44781e60282525407b5ae46",
+  "attribution": "Word Atlas contributors — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+  "chunkSize": 100,
+  "chunkCount": 74,
+  "counts": {
+    "entries": 7304,
+    "upstreamWords": 7298,
+    "curatedWords": 6,
+    "senses": 13739,
+    "multiSenseWords": 4608,
+    "examples": 14608,
+    "clozeSafeExamples": 14589,
+    "curatedScenes": 20
+  },
+  "files": {
+    "index": "data/index.json",
+    "curatedScenes": "data/curated-scenes.json",
+    "entriesPrefix": "data/entries/",
+    "mediaBase": "/media/v1"
+  }
+}

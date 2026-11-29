@@ -1,0 +1,730 @@
+[
+  {
+    "schemaVersion": 1,
+    "sceneId": "scene:transfer:book-loan",
+    "senseId": "wa:lend:s0",
+    "template": "transfer",
+    "source": "curated",
+    "promptZh": "你把一本书暂时借给了身边的朋友，用英文说出你的视角或她的视角。",
+    "facts": {
+      "kind": "transfer",
+      "eventType": "loan",
+      "from": "A",
+      "to": "B",
+      "item": "book",
+      "itemZh": "一本书",
+      "actors": { "A": "我 (交出书)", "B": "她 (收到书)" }
+    },
+    "views": [
+      {
+        "viewId": "giver",
+        "actorKey": "A",
+        "labelZh": "借出 · lend",
+        "blindLabelZh": "左侧视角",
+        "focusSenseId": "wa:lend:s0",
+        "focusWord": "lend",
+        "en": "I lent her the book.",
+        "zh": "我把这本书借给了她。",
+        "clozeSpans": [[2, 6]]
+      },
+      {
+        "viewId": "receiver",
+        "actorKey": "B",
+        "labelZh": "借入 · borrow",
+        "blindLabelZh": "右侧视角",
+        "focusSenseId": "wa:borrow:s0",
+        "focusWord": "borrow",
+        "en": "I borrowed the book from him.",
+        "zh": "我向他借了这本书。",
+        "clozeSpans": [[2, 10]]
+      }
+    ],
+    "defaultViewId": "giver"
+  },
+  {
+    "schemaVersion": 1,
+    "sceneId": "scene:transfer:charger-loan",
+    "senseId": "wa:borrow:s0",
+    "template": "transfer",
+    "source": "curated",
+    "promptZh": "昨天你向同事借了一个充电器。按画面方向，从你的视角说明这件事。",
+    "facts": {
+      "kind": "transfer",
+      "eventType": "loan",
+      "from": "A",
+      "to": "B",
+      "item": "charger",
+      "itemZh": "充电器",
+      "actors": { "A": "同事 (借出)", "B": "我 (借入)" }
+    },
+    "views": [
+      {
+        "viewId": "receiver",
+        "actorKey": "B",
+        "labelZh": "我借入 · borrow",
+        "blindLabelZh": "接收者视角",
+        "focusSenseId": "wa:borrow:s0",
+        "focusWord": "borrow",
+        "en": "I borrowed a charger from my coworker.",
+        "zh": "我向同事借了一个充电器。",
+        "clozeSpans": [[2, 10]]
+      },
+      {
+        "viewId": "giver",
+        "actorKey": "A",
+        "labelZh": "同事借出 · lend",
+        "blindLabelZh": "交出者视角",
+        "focusSenseId": "wa:lend:s0",
+        "focusWord": "lend",
+        "en": "I lent you my charger yesterday.",
+        "zh": "我昨天把充电器借给你了。",
+        "clozeSpans": [[2, 6]]
+      }
+    ],
+    "defaultViewId": "receiver"
+  },
+  {
+    "schemaVersion": 1,
+    "sceneId": "scene:transfer:umbrella-loan",
+    "senseId": "wa:lend:s0",
+    "template": "transfer",
+    "source": "curated",
+    "promptZh": "外面突然下雨，把雨伞暂时借给同学用到明天。",
+    "facts": {
+      "kind": "transfer",
+      "eventType": "loan",
+      "from": "A",
+      "to": "B",
+      "item": "umbrella",
+      "itemZh": "雨伞",
+      "actors": { "A": "伞主 (交出)", "B": "同学 (收到)" }
+    },
+    "views": [
+      {
+        "viewId": "giver",
+        "actorKey": "A",
+        "labelZh": "借出 · lend",
+        "blindLabelZh": "左侧视角",
+        "focusSenseId": "wa:lend:s0",
+        "focusWord": "lend",
+        "en": "Could you lend me your umbrella until tomorrow?",
+        "zh": "你能把雨伞借给我用到明天吗？",
+        "clozeSpans": [[10, 14]]
+      },
+      {
+        "viewId": "receiver",
+        "actorKey": "B",
+        "labelZh": "借入 · borrow",
+        "blindLabelZh": "右侧视角",
+        "focusSenseId": "wa:borrow:s0",
+        "focusWord": "borrow",
+        "en": "Could I borrow your umbrella until tomorrow morning?",
+        "zh": "我能借用一下你的伞，明天早上还吗？",
+        "clozeSpans": [[8, 14]]
+      }
+    ],
+    "defaultViewId": "giver"
+  },
+  {
+    "schemaVersion": 1,
+    "sceneId": "scene:transfer:parcel-counter",
+    "senseId": "curated:pick_up:collect",
+    "template": "transfer",
+    "source": "curated",
+    "promptZh": "驿站柜台与包裹：对比“来取快递”和“来寄放包裹”两个相反动作。",
+    "facts": {
+      "kind": "transfer",
+      "eventType": "handover",
+      "from": "A",
+      "to": "B",
+      "item": "package",
+      "itemZh": "快递包裹",
+      "actors": { "A": "驿站柜台", "B": "我" }
+    },
+    "views": [
+      {
+        "viewId": "collect",
+        "actorKey": "B",
+        "labelZh": "取件 · pick up",
+        "blindLabelZh": "柜台 → 我",
+        "focusSenseId": "curated:pick_up:collect",
+        "focusWord": "pick up",
+        "en": "I'm here to pick up a package.",
+        "zh": "我来取一个快递。",
+        "clozeSpans": [[12, 19]]
+      },
+      {
+        "viewId": "dropoff",
+        "actorKey": "A",
+        "labelZh": "寄放 · drop off",
+        "blindLabelZh": "我 → 柜台",
+        "focusSenseId": "curated:drop_off:leave",
+        "focusWord": "drop off",
+        "en": "I need to drop off a package at the counter.",
+        "zh": "我需要把一个包裹放到柜台寄走。",
+        "clozeSpans": [[10, 18]]
+      }
+    ],
+    "defaultViewId": "collect"
+  },
+  {
+    "schemaVersion": 1,
+    "sceneId": "scene:transfer:glasses-shop",
+    "senseId": "curated:pick_up:collect",
+    "template": "transfer",
+    "source": "curated",
+    "promptZh": "新配的眼镜做好了，去眼镜店柜台取回来（换场景复现同一义项）。",
+    "facts": {
+      "kind": "transfer",
+      "eventType": "handover",
+      "from": "A",
+      "to": "B",
+      "item": "glasses",
+      "itemZh": "新眼镜",
+      "actors": { "A": "眼镜店员", "B": "我" }
+    },
+    "views": [
+      {
+        "viewId": "collect",
+        "actorKey": "B",
+        "labelZh": "取眼镜 · pick up",
+        "blindLabelZh": "店内领取",
+        "focusSenseId": "curated:pick_up:collect",
+        "focusWord": "pick up",
+        "en": "I stopped by to pick my new glasses up.",
+        "zh": "我顺路过来取我的新眼镜。",
+        "clozeSpans": [[16, 20], [36, 38]]
+      }
+    ],
+    "defaultViewId": "collect"
+  },
+  {
+    "schemaVersion": 1,
+    "sceneId": "scene:transfer:trade-camera",
+    "senseId": "wa:sell:s0",
+    "template": "transfer",
+    "source": "curated",
+    "promptZh": "二手交易（含付款义）：区分卖家卖出与买家买进。",
+    "facts": {
+      "kind": "transfer",
+      "eventType": "trade",
+      "from": "A",
+      "to": "B",
+      "item": "camera",
+      "itemZh": "旧相机",
+      "actors": { "A": "卖家", "B": "买家" }
+    },
+    "views": [
+      {
+        "viewId": "seller",
+        "actorKey": "A",
+        "labelZh": "卖出 · sell",
+        "blindLabelZh": "左侧视角",
+        "focusSenseId": "wa:sell:s0",
+        "focusWord": "sell",
+        "en": "He sold his old camera to a student.",
+        "zh": "他把旧相机卖给了一名学生。",
+        "clozeSpans": [[3, 7]]
+      },
+      {
+        "viewId": "buyer",
+        "actorKey": "B",
+        "labelZh": "买入 · buy",
+        "blindLabelZh": "右侧视角",
+        "focusSenseId": "wa:buy:s0",
+        "focusWord": "buy",
+        "en": "A student bought his old camera for two hundred dollars.",
+        "zh": "一名学生花两百美元买下了他的旧相机。",
+        "clozeSpans": [[10, 16]]
+      }
+    ],
+    "defaultViewId": "seller"
+  },
+  {
+    "schemaVersion": 1,
+    "sceneId": "scene:direction:station-motion",
+    "senseId": "wa:toward:s0",
+    "template": "direction",
+    "source": "curated",
+    "promptZh": "观察行人与车站入口边界的关系：靠近、经过、进入。",
+    "facts": {
+      "kind": "direction",
+      "mover": "行人",
+      "landmark": "车站",
+      "boundary": "入口门线",
+      "modes": [
+        { "viewId": "toward", "pathType": "toward" },
+        { "viewId": "past", "pathType": "past" },
+        { "viewId": "into", "pathType": "into" }
+      ]
+    },
+    "views": [
+      {
+        "viewId": "toward",
+        "labelZh": "朝向 · toward",
+        "blindLabelZh": "路线 1",
+        "focusSenseId": "wa:toward:s0",
+        "focusWord": "toward",
+        "en": "She walked toward the station in the rain.",
+        "zh": "她在雨中朝车站方向走去（只说明方向，尚未到达）。",
+        "clozeSpans": [[11, 17]]
+      },
+      {
+        "viewId": "past",
+        "labelZh": "经过 · past",
+        "blindLabelZh": "路线 2",
+        "focusSenseId": "curated:past:prep_motion",
+        "focusWord": "past",
+        "en": "She walked past the station without stopping.",
+        "zh": "她从车站旁走过，没有停下或进入。",
+        "clozeSpans": [[11, 15]]
+      },
+      {
+        "viewId": "into",
+        "labelZh": "进入 · into",
+        "blindLabelZh": "路线 3",
+        "focusSenseId": "wa:into:s0",
+        "focusWord": "into",
+        "en": "She walked into the station to catch the train.",
+        "zh": "她跨过入口走进了车站去赶火车。",
+        "clozeSpans": [[11, 15]]
+      }
+    ],
+    "defaultViewId": "toward"
+  },
+  {
+    "schemaVersion": 1,
+    "sceneId": "scene:direction:cafe-motion",
+    "senseId": "wa:into:s0",
+    "template": "direction",
+    "source": "curated",
+    "promptZh": "午休路过街角咖啡馆：跨过玻璃门进入室内。",
+    "facts": {
+      "kind": "direction",
+      "mover": "同事",
+      "landmark": "咖啡馆",
+      "boundary": "玻璃门",
+      "modes": [
+        { "viewId": "into", "pathType": "into" },
+        { "viewId": "past", "pathType": "past" },
+        { "viewId": "toward", "pathType": "toward" }
+      ]
+    },
+    "views": [
+      {
+        "viewId": "into",
+        "labelZh": "进入 · into",
+        "blindLabelZh": "路线 A",
+        "focusSenseId": "wa:into:s0",
+        "focusWord": "into",
+        "en": "He stepped into the quiet cafe to get out of the wind.",
+        "zh": "他走进安静的咖啡馆避风。",
+        "clozeSpans": [[11, 15]]
+      },
+      {
+        "viewId": "past",
+        "labelZh": "经过 · past",
+        "blindLabelZh": "路线 B",
+        "focusSenseId": "curated:past:prep_motion",
+        "focusWord": "past",
+        "en": "He hurried past the cafe because he was already late.",
+        "zh": "因为已经迟到了，他匆匆从咖啡馆门前经过。",
+        "clozeSpans": [[11, 15]]
+      },
+      {
+        "viewId": "toward",
+        "labelZh": "朝向 · toward",
+        "blindLabelZh": "路线 C",
+        "focusSenseId": "wa:toward:s0",
+        "focusWord": "toward",
+        "en": "He headed toward the cafe after the morning meeting.",
+        "zh": "早会结束后他朝咖啡馆方向走去。",
+        "clozeSpans": [[10, 16]]
+      }
+    ],
+    "defaultViewId": "into"
+  },
+  {
+    "schemaVersion": 1,
+    "sceneId": "scene:direction:past-bakery",
+    "senseId": "curated:past:prep_motion",
+    "template": "direction",
+    "source": "curated",
+    "promptZh": "给朋友指路：走过面包店不要进去，到红绿灯左转。",
+    "facts": {
+      "kind": "direction",
+      "mover": "你",
+      "landmark": "面包店",
+      "boundary": "店门",
+      "modes": [
+        { "viewId": "past", "pathType": "past" },
+        { "viewId": "toward", "pathType": "toward" },
+        { "viewId": "into", "pathType": "into" }
+      ]
+    },
+    "views": [
+      {
+        "viewId": "past",
+        "labelZh": "经过 · past",
+        "blindLabelZh": "路线 A",
+        "focusSenseId": "curated:past:prep_motion",
+        "focusWord": "past",
+        "en": "Go past the bakery and turn left at the corner.",
+        "zh": "走过面包店，在拐角处左转。",
+        "clozeSpans": [[3, 7]]
+      },
+      {
+        "viewId": "toward",
+        "labelZh": "朝向 · toward",
+        "blindLabelZh": "路线 B",
+        "focusSenseId": "wa:toward:s0",
+        "focusWord": "toward",
+        "en": "Walk toward the bakery until you see the bus stop.",
+        "zh": "朝面包店方向走，直到看见公交站。",
+        "clozeSpans": [[5, 11]]
+      },
+      {
+        "viewId": "into",
+        "labelZh": "进入 · into",
+        "blindLabelZh": "路线 C",
+        "focusSenseId": "wa:into:s0",
+        "focusWord": "into",
+        "en": "Pop into the bakery and grab a loaf of bread.",
+        "zh": "进面包店顺手买一条面包。",
+        "clozeSpans": [[4, 8]]
+      }
+    ],
+    "defaultViewId": "past"
+  },
+  {
+    "schemaVersion": 1,
+    "sceneId": "scene:state:run-out-milk",
+    "senseId": "curated:run_out_of:deplete",
+    "template": "state",
+    "source": "curated",
+    "promptZh": "倒出最后一点牛奶后，纸盒见底、冰箱存量归零。",
+    "facts": {
+      "kind": "state",
+      "variant": "container",
+      "entity": "牛奶",
+      "actionZh": "倒出最后一口，存量归零",
+      "beforeLabelZh": "还剩最后一点",
+      "afterLabelZh": "彻底用光 (0%)",
+      "levelBefore": 22,
+      "levelAfter": 0
+    },
+    "views": [
+      {
+        "viewId": "after",
+        "labelZh": "用完 · run out of",
+        "blindLabelZh": "变化后",
+        "focusSenseId": "curated:run_out_of:deplete",
+        "focusWord": "run out of",
+        "en": "We ran out of milk this morning.",
+        "zh": "今天早上我们的牛奶喝光了。",
+        "clozeSpans": [[3, 13]]
+      }
+    ],
+    "defaultViewId": "after"
+  },
+  {
+    "schemaVersion": 1,
+    "sceneId": "scene:state:run-out-paper",
+    "senseId": "curated:run_out_of:deplete",
+    "template": "state",
+    "source": "curated",
+    "promptZh": "打印合同时纸盒最后几张纸送出，进纸槽完全空了（换场景复现）。",
+    "facts": {
+      "kind": "state",
+      "variant": "tray",
+      "entity": "打印纸",
+      "actionZh": "印完最后几页，进纸盒清空",
+      "beforeLabelZh": "剩余 3 张",
+      "afterLabelZh": "缺纸 (0 张)",
+      "levelBefore": 18,
+      "levelAfter": 0
+    },
+    "views": [
+      {
+        "viewId": "after",
+        "labelZh": "没纸了 · run out of",
+        "blindLabelZh": "变化后",
+        "focusSenseId": "curated:run_out_of:deplete",
+        "focusWord": "run out of",
+        "en": "The printer just ran out of paper mid-report.",
+        "zh": "报告打到一半，打印机刚没纸了。",
+        "clozeSpans": [[17, 27]]
+      }
+    ],
+    "defaultViewId": "after"
+  },
+  {
+    "schemaVersion": 1,
+    "sceneId": "scene:state:towel-moisture",
+    "senseId": "wa:damp:s0",
+    "template": "state",
+    "source": "curated",
+    "promptZh": "同一条毛巾的两种含水程度：微湿（damp）与彻底滴水（soaked）。",
+    "facts": {
+      "kind": "state",
+      "variant": "moisture",
+      "entity": "毛巾",
+      "actionZh": "对比微湿与彻底湿透",
+      "beforeLabelZh": "微湿 · damp",
+      "afterLabelZh": "湿透滴水 · soaked",
+      "levelBefore": 30,
+      "levelAfter": 98
+    },
+    "views": [
+      {
+        "viewId": "before",
+        "labelZh": "微湿 · damp",
+        "blindLabelZh": "状态 1",
+        "focusSenseId": "wa:damp:s0",
+        "focusWord": "damp",
+        "en": "The towel still feels slightly damp after hanging overnight.",
+        "zh": "挂了一夜后，毛巾摸起来还有点潮湿。",
+        "clozeSpans": [[31, 35]]
+      },
+      {
+        "viewId": "after",
+        "labelZh": "湿透 · soaked",
+        "blindLabelZh": "状态 2",
+        "focusSenseId": "curated:soaked:drenched",
+        "focusWord": "soaked",
+        "en": "The towel is completely soaked and dripping water.",
+        "zh": "这条毛巾已经彻底湿透，还在往下滴水。",
+        "clozeSpans": [[24, 30]]
+      }
+    ],
+    "defaultViewId": "before"
+  },
+  {
+    "schemaVersion": 1,
+    "sceneId": "scene:state:level-off-chart",
+    "senseId": "curated:level_off:stabilize",
+    "template": "state",
+    "source": "curated",
+    "promptZh": "观察折线图：快速爬升之后进入平缓横盘。",
+    "facts": {
+      "kind": "state",
+      "variant": "trend",
+      "entity": "增长曲线",
+      "actionZh": "由陡升转为平稳",
+      "beforeLabelZh": "快速上升",
+      "afterLabelZh": "趋于平稳",
+      "levelBefore": 35,
+      "levelAfter": 78
+    },
+    "views": [
+      {
+        "viewId": "after",
+        "labelZh": "趋于平稳 · level off",
+        "blindLabelZh": "趋势变化",
+        "focusSenseId": "curated:level_off:stabilize",
+        "focusWord": "level off",
+        "en": "After a sharp rise in spring, prices began to level off.",
+        "zh": "春季大幅上涨后，价格开始趋于平稳。",
+        "clozeSpans": [[46, 55]]
+      }
+    ],
+    "defaultViewId": "after"
+  },
+  {
+    "schemaVersion": 1,
+    "sceneId": "scene:state:pipe-leak",
+    "senseId": "wa:leak:s0",
+    "template": "state",
+    "source": "curated",
+    "promptZh": "水槽下方的金属水管出现细裂缝，水滴正持续渗出。",
+    "facts": {
+      "kind": "state",
+      "variant": "container",
+      "entity": "水管裂缝",
+      "actionZh": "细缝渗水滴落",
+      "beforeLabelZh": "完好密封",
+      "afterLabelZh": "裂缝滴水",
+      "levelBefore": 100,
+      "levelAfter": 62
+    },
+    "views": [
+      {
+        "viewId": "after",
+        "labelZh": "漏水 · leak",
+        "blindLabelZh": "漏水状态",
+        "focusSenseId": "wa:leak:s0",
+        "focusWord": "leak",
+        "en": "Water is leaking from a crack under the sink.",
+        "zh": "水槽下面的裂缝正在漏水。",
+        "clozeSpans": [[9, 16]]
+      }
+    ],
+    "defaultViewId": "after"
+  },
+  {
+    "schemaVersion": 1,
+    "sceneId": "scene:dialogue:leak-secret",
+    "senseId": "wa:leak:s2",
+    "template": "dialogue",
+    "source": "curated",
+    "promptZh": "抽象义项（不复用漏水图）：内部会议决定还没公布，媒体已经知道了。",
+    "facts": {
+      "kind": "dialogue",
+      "speakerA": "产品经理",
+      "speakerB": "同事",
+      "contextZh": "发布会还没开，新品价格却提前出现在科技新闻里。"
+    },
+    "views": [
+      {
+        "viewId": "main",
+        "labelZh": "泄露消息 · leak",
+        "blindLabelZh": "对话语境",
+        "focusSenseId": "wa:leak:s2",
+        "focusWord": "leak",
+        "en": "Someone leaked the launch price to the press before the event.",
+        "zh": "有人在发布会前就把定价泄露给了媒体。",
+        "clozeSpans": [[8, 14]]
+      }
+    ],
+    "defaultViewId": "main"
+  },
+  {
+    "schemaVersion": 1,
+    "sceneId": "scene:state:spill-juice",
+    "senseId": "wa:spill:s0",
+    "template": "state",
+    "source": "curated",
+    "promptZh": "杯子碰倒，橙汁意外洒在了干净的白衬衫上。",
+    "facts": {
+      "kind": "state",
+      "variant": "container",
+      "entity": "橙汁杯",
+      "actionZh": "打翻洒出液体",
+      "beforeLabelZh": "杯中满饮",
+      "afterLabelZh": "洒在衬衫上",
+      "levelBefore": 85,
+      "levelAfter": 15
+    },
+    "views": [
+      {
+        "viewId": "after",
+        "labelZh": "洒出 · spill",
+        "blindLabelZh": "意外发生",
+        "focusSenseId": "wa:spill:s0",
+        "focusWord": "spill",
+        "en": "I spilled orange juice all over my clean shirt.",
+        "zh": "我把橙汁洒得干净衬衫上到处都是。",
+        "clozeSpans": [[2, 9]]
+      }
+    ],
+    "defaultViewId": "after"
+  },
+  {
+    "schemaVersion": 1,
+    "sceneId": "scene:dialogue:spill-coffee",
+    "senseId": "wa:spill:s0",
+    "template": "dialogue",
+    "source": "curated",
+    "promptZh": "换场景复现 spill：早高峰地铁急刹车，手里的热咖啡晃洒了。",
+    "facts": {
+      "kind": "dialogue",
+      "speakerA": "同事",
+      "speakerB": "我",
+      "contextZh": "刚进办公室就发现笔记本封面湿了一块。"
+    },
+    "views": [
+      {
+        "viewId": "main",
+        "labelZh": "洒了咖啡 · spill",
+        "blindLabelZh": "换场景对话",
+        "focusSenseId": "wa:spill:s0",
+        "focusWord": "spill",
+        "en": "Sorry, I accidentally spilled coffee on your notebook.",
+        "zh": "抱歉，我不小心把咖啡洒到你笔记本上了。",
+        "clozeSpans": [[22, 29]]
+      }
+    ],
+    "defaultViewId": "main"
+  },
+  {
+    "schemaVersion": 1,
+    "sceneId": "scene:dialogue:borrow-idea",
+    "senseId": "wa:borrow:s1",
+    "template": "dialogue",
+    "source": "curated",
+    "promptZh": "抽象义项（借鉴/引入）：设计方案里参考了北欧建筑的采光做法。",
+    "facts": {
+      "kind": "dialogue",
+      "speakerA": "设计师",
+      "speakerB": "评审",
+      "contextZh": "解释为什么这个界面保留了大量温暖留白。"
+    },
+    "views": [
+      {
+        "viewId": "main",
+        "labelZh": "借鉴 · borrow",
+        "blindLabelZh": "抽象语境",
+        "focusSenseId": "wa:borrow:s1",
+        "focusWord": "borrow",
+        "en": "We borrowed this clean layout idea from classic print magazines.",
+        "zh": "我们从经典纸质杂志中借鉴了这种清爽的排版思路。",
+        "clozeSpans": [[3, 11]]
+      }
+    ],
+    "defaultViewId": "main"
+  },
+  {
+    "schemaVersion": 1,
+    "sceneId": "scene:dialogue:drop-off-keys",
+    "senseId": "curated:drop_off:leave",
+    "template": "dialogue",
+    "source": "curated",
+    "promptZh": "退房或出门前，顺路把备用钥匙寄放在物业前台。",
+    "facts": {
+      "kind": "dialogue",
+      "speakerA": "房东",
+      "speakerB": "我",
+      "contextZh": "电话里确认钥匙已经交给了前台。"
+    },
+    "views": [
+      {
+        "viewId": "main",
+        "labelZh": "顺路放前台 · drop off",
+        "blindLabelZh": "日常对话",
+        "focusSenseId": "curated:drop_off:leave",
+        "focusWord": "drop off",
+        "en": "I dropped the spare keys off at the front desk.",
+        "zh": "我把备用钥匙顺路放前台了。",
+        "clozeSpans": [[2, 9], [25, 28]]
+      }
+    ],
+    "defaultViewId": "main"
+  },
+  {
+    "schemaVersion": 1,
+    "sceneId": "scene:dialogue:soaked-rain",
+    "senseId": "curated:soaked:drenched",
+    "template": "dialogue",
+    "source": "curated",
+    "promptZh": "突然下起暴雨又没带伞，从车站走回家浑身湿透。",
+    "facts": {
+      "kind": "dialogue",
+      "speakerA": "家人",
+      "speakerB": "我",
+      "contextZh": "推开家门时外套还在往下滴水。"
+    },
+    "views": [
+      {
+        "viewId": "main",
+        "labelZh": "淋透了 · soaked",
+        "blindLabelZh": "雨天场景",
+        "focusSenseId": "curated:soaked:drenched",
+        "focusWord": "soaked",
+        "en": "I got completely soaked walking back from the station.",
+        "zh": "从车站走回来，我彻底淋透了。",
+        "clozeSpans": [[17, 23]]
+      }
+    ],
+    "defaultViewId": "main"
+  }
+]

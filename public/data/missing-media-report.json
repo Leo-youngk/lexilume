@@ -1,0 +1,25 @@
+{
+  "upstreamCommit": "0f1bae41fe5428f0f44781e60282525407b5ae46",
+  "generatedAt": "2026-11-29T04:17:09.351Z",
+  "upstreamWords": 7298,
+  "curatedWords": 6,
+  "totalSenses": 13739,
+  "multiSenseWords": 4608,
+  "totalExamples": 14608,
+  "clozeSafeExamples": 14589,
+  "clozeUnsafeReasons": {
+    "not_found": 9,
+    "duplicate_occurrence": 10,
+    "too_short_context": 0
+  },
+  "mediaCoverage": {
+    "img": 7298,
+    "uk": 7298,
+    "us": 7298,
+    "ex": 7298,
+    "ex2": 1011,
+    "missingImgIds": [],
+    "missingUkIds": [],
+    "missingUsIds": []
+  }
+}

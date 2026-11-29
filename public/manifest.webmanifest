@@ -1,0 +1,19 @@
+{
+  "name": "LexiLume · 可视化英语词卡",
+  "short_name": "LexiLume",
+  "description": "离线优先的可视化英语词卡 PWA，含插画词卡、可交互场景模板与 FSRS 间隔复习。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF9F6",
+  "theme_color": "#FAF9F6",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

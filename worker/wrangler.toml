@@ -1,0 +1,27 @@
+name = "lexilume-worker"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+# Same-origin routes in production:
+# routes = [
+#   { pattern = "lexilume.app/api/*", zone_name = "lexilume.app" },
+#   { pattern = "lexilume.app/media/v1/*", zone_name = "lexilume.app" }
+# ]
+
+# [[r2_buckets]]
+# binding = "MEDIA_BUCKET"
+# bucket_name = "lexilume-media"
+
+# [[kv_namespaces]]
+# binding = "TASKS_KV"
+# id = "replace-with-your-kv-namespace-id"
+
+[vars]
+LLM_PROVIDER = "openai"
+LLM_MODEL = "gpt-4.1-mini"
+DAILY_QUOTA = "120"
+
+# Set secrets via wrangler secret put:
+#   wrangler secret put ACCESS_PASSPHRASE
+#   wrangler secret put SESSION_SECRET
+#   wrangler secret put LLM_API_KEY
