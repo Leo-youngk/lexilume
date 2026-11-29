@@ -193,6 +193,9 @@ async function handleMediaRequest(
     const assetRes = await env.ASSETS.fetch(req);
     const assetCt = assetRes.headers.get("content-type") || "";
     if ((assetRes.status === 200 || assetRes.status === 206) && !assetCt.includes("text/html")) {
+      if (rangeHeader && assetRes.status === 200) {
+        return synthesizeRangeResponse(assetRes, rangeHeader);
+      }
       const headers = new Headers(assetRes.headers);
       headers.set("Cache-Control", cacheControl);
       headers.set("Accept-Ranges", "bytes");
