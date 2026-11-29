@@ -200,35 +200,62 @@ export function maybeRequeueInSession(
 }
 
 /**
- * Prioritizes new words:
- * 1. Personal cards (user:*)
- * 2. Showcase interactive words (leak, lend, borrow, spill, pick up, run out of, toward, past, into, damp)
- * 3. Curated Layer 1 & daily actions/states (topic "daily")
- * 4. Remaining catalog ordered by CEFR & route order
+ * Coherent thematic Scenario Packs — words within each pack share a tight visual/semantic contrast
+ * so learning feels purposeful and logical instead of a random grab-bag.
  */
-const PRIORITY_NEW_SENSES = [
-  "wa:leak:s0",
-  "wa:lend:s0",
-  "wa:borrow:s0",
-  "wa:spill:s0",
-  "curated:pick_up:collect",
-  "wa:toward:s0",
-  "curated:run_out_of:deplete",
-  "curated:past:prep_motion",
-  "wa:into:s0",
-  "wa:damp:s0",
-  "curated:soaked:drenched",
-  "curated:drop_off:leave",
-  "curated:level_off:stabilize",
+export interface ScenarioPack {
+  id: string;
+  title: string;
+  subtitle: string;
+  senseIds: string[];
+}
+
+export const SCENARIO_PACKS: ScenarioPack[] = [
+  {
+    id: "pack:state",
+    title: "渗漏与状态变化",
+    subtitle: "leak · spill · damp · soaked · run out of · level off",
+    senseIds: [
+      "wa:leak:s0",
+      "wa:spill:s0",
+      "wa:damp:s0",
+      "curated:soaked:drenched",
+      "curated:run_out_of:deplete",
+      "curated:level_off:stabilize",
+    ],
+  },
+  {
+    id: "pack:transfer",
+    title: "借还与物品交接",
+    subtitle: "lend · borrow · pick up · drop off · sell · buy",
+    senseIds: [
+      "wa:lend:s0",
+      "wa:borrow:s0",
+      "curated:pick_up:collect",
+      "curated:drop_off:leave",
+      "wa:sell:s0",
+      "wa:buy:s0",
+    ],
+  },
+  {
+    id: "pack:direction",
+    title: "方向路径与边界",
+    subtitle: "toward · past · into",
+    senseIds: ["wa:toward:s0", "curated:past:prep_motion", "wa:into:s0"],
+  },
 ];
+
+const PRIORITY_NEW_SENSES = SCENARIO_PACKS.flatMap((p) => p.senseIds);
 
 export function selectNewWordCandidates(params: {
   catalog: WordRef[];
   cards: Map<string, CardProgress>;
   limit: number;
   excludeSenseIds?: Set<string>;
+  startCefrIdx?: number;
+  topicIdx?: number | null;
 }): WordRef[] {
-  const { catalog, cards, limit, excludeSenseIds } = params;
+  const { catalog, cards, limit, excludeSenseIds, startCefrIdx, topicIdx } = params;
   if (limit <= 0) return [];
 
   const isEligible = (w: WordRef) => {
@@ -246,30 +273,260 @@ export function selectNewWordCandidates(params: {
     picked.push(w);
   };
 
-  // 1. Personal cards first
+  // When a specific topic or CEFR starting level is requested, strictly honor it in ascending CEFR order
+  if (typeof topicIdx === "number" || typeof startCefrIdx === "number") {
+    const minCefr = startCefrIdx ?? 0;
+    const matchesTopic = (w: WordRef) => (typeof topicIdx === "number" ? w.topicIdx === topicIdx : true);
+
+    // 1. Personal cards first if no topic filter
+    if (typeof topicIdx !== "number") {
+      for (const w of catalog) {
+        if (w.isPersonal) add(w);
+      }
+    }
+    // 2. Words at or above chosen CEFR level (ordered naturally from chosen level upward)
+    for (const w of catalog) {
+      if (w.cefrIdx >= minCefr && matchesTopic(w)) add(w);
+    }
+    // 3. Wrap around to lower CEFR within same topic only if higher levels are exhausted
+    if (picked.length < limit) {
+      for (const w of catalog) {
+        if (w.cefrIdx < minCefr && matchesTopic(w)) add(w);
+      }
+    }
+    return picked;
+  }
+
+  // Legacy default fallback
   for (const w of catalog) {
     if (w.isPersonal) add(w);
   }
-  // 2. Curated showcase order so first experience immediately highlights illustrated + interactive cards
   const byId = new Map(catalog.map((w) => [w.senseId, w]));
   for (const sid of PRIORITY_NEW_SENSES) {
     const w = byId.get(sid);
     if (w) add(w);
   }
-  // 3. Curated or scene-backed words
   for (const w of catalog) {
     if (w.flags & (INDEX_FLAGS.curated | INDEX_FLAGS.hasScene)) add(w);
   }
-  // 4. Daily topic words (topicIdx 14 is "daily" in Word Atlas)
   for (const w of catalog) {
     if (w.topicIdx === 14) add(w);
   }
-  // 5. General route order
   for (const w of catalog) {
     add(w);
   }
 
   return picked;
+}
+
+/**
+ * Builds a continuous, structured Learning Stream session (default home experience):
+ * - NEVER forces overdue review cards into the default flow
+ * - NEVER dead-ends on a daily hard cap: users can keep learning batch after batch
+ * - Progresses logically: Personal unseen -> Thematic Scenario Packs (unless topic chosen) -> CEFR + Topic batches
+ */
+export function buildLearningSession(params: {
+  catalog: WordRef[];
+  topics: [string, string][];
+  cefrLabels: string[];
+  cards: Map<string, CardProgress>;
+  prefs: UserPrefs;
+  now: number;
+  studyDay: string;
+  timezone: string;
+  manifestVersion: string;
+  packId?: string;
+  /** Optional override to replay a pack even if already seen */
+  replayPack?: boolean;
+}): SessionState {
+  const {
+    catalog,
+    topics,
+    cefrLabels,
+    cards,
+    prefs,
+    now,
+    studyDay,
+    timezone,
+    manifestVersion,
+    packId,
+    replayPack,
+  } = params;
+
+  const sessionId = `learn_${studyDay}_${now.toString(36)}`;
+  const byId = new Map(catalog.map((w) => [w.senseId, w]));
+  const batchSize = Math.max(3, Math.min(20, prefs.batchSize || 10));
+
+  // 1. Explicit Scenario Pack selected by user
+  if (packId) {
+    const pack = SCENARIO_PACKS.find((p) => p.id === packId);
+    if (pack) {
+      const ids = pack.senseIds.filter((id) => {
+        if (!byId.has(id)) return false;
+        if (replayPack) return true;
+        const p = cards.get(id);
+        return !p || p.lifecycle === "unseen";
+      });
+      const finalIds = ids.length > 0 ? ids : pack.senseIds.filter((id) => byId.has(id));
+      return {
+        sessionId,
+        kind: "learn",
+        routeLabel: pack.title,
+        packId: pack.id,
+        studyDay,
+        timezone,
+        manifestVersion,
+        queue: finalIds.map((senseId) => ({ senseId, mode: "new" })),
+        cursor: 0,
+        revealed: false,
+        ratedInSession: [],
+        touchedInSession: [],
+        sessionRev: 1,
+        updatedAt: now,
+      };
+    }
+  }
+
+  // 2. If no specific topic filter is active, guide learner through unfinished Scenario Packs first
+  if (!prefs.selectedTopic) {
+    // Check unseen personal expressions first
+    const unseenPersonal = catalog.filter((w) => {
+      if (!w.isPersonal) return false;
+      const p = cards.get(w.senseId);
+      return !p || p.lifecycle === "unseen";
+    });
+    if (unseenPersonal.length > 0) {
+      return {
+        sessionId,
+        kind: "learn",
+        routeLabel: "我的个人表达",
+        studyDay,
+        timezone,
+        manifestVersion,
+        queue: unseenPersonal.slice(0, batchSize).map((w) => ({ senseId: w.senseId, mode: "new" })),
+        cursor: 0,
+        revealed: false,
+        ratedInSession: [],
+        touchedInSession: [],
+        sessionRev: 1,
+        updatedAt: now,
+      };
+    }
+
+    for (const pack of SCENARIO_PACKS) {
+      const remainingInPack = pack.senseIds.filter((id) => {
+        if (!byId.has(id)) return false;
+        const p = cards.get(id);
+        return !p || p.lifecycle === "unseen";
+      });
+      if (remainingInPack.length > 0) {
+        return {
+          sessionId,
+          kind: "learn",
+          routeLabel: pack.title,
+          packId: pack.id,
+          studyDay,
+          timezone,
+          manifestVersion,
+          queue: remainingInPack.map((senseId) => ({ senseId, mode: "new" })),
+          cursor: 0,
+          revealed: false,
+          ratedInSession: [],
+          touchedInSession: [],
+          sessionRev: 1,
+          updatedAt: now,
+        };
+      }
+    }
+  }
+
+  // 3. Structured CEFR + Topic continuous learning batches (never hits a daily dead-end!)
+  const topicIdx = prefs.selectedTopic
+    ? topics.findIndex(([k]) => k === prefs.selectedTopic)
+    : -1;
+  const resolvedTopicIdx = topicIdx >= 0 ? topicIdx : null;
+  const startCefrIdx = Math.max(0, Math.min(cefrLabels.length - 1, prefs.startCefrIdx ?? 2));
+
+  const picked = selectNewWordCandidates({
+    catalog,
+    cards,
+    limit: batchSize,
+    startCefrIdx,
+    topicIdx: resolvedTopicIdx,
+  });
+
+  const cefrName = cefrLabels[startCefrIdx] || "B1";
+  const topicZh = resolvedTopicIdx !== null ? topics[resolvedTopicIdx]?.[1] : null;
+  const routeLabel = topicZh ? `${cefrName} · ${topicZh}` : `${cefrName} 进阶词库`;
+
+  return {
+    sessionId,
+    kind: "learn",
+    routeLabel,
+    studyDay,
+    timezone,
+    manifestVersion,
+    queue: picked.map((w) => ({ senseId: w.senseId, mode: "new" })),
+    cursor: 0,
+    revealed: false,
+    ratedInSession: [],
+    touchedInSession: [],
+    sessionRev: 1,
+    updatedAt: now,
+  };
+}
+
+/**
+ * Builds an opt-in Review Box session strictly from senses the learner explicitly saved ("不太会 · 存复习").
+ * Never forces un-saved words into review, and supports reviewing all saved cards even before FSRS due time.
+ */
+export function buildReviewBoxSession(params: {
+  catalog: WordRef[];
+  cards: Map<string, CardProgress>;
+  now: number;
+  studyDay: string;
+  timezone: string;
+  manifestVersion: string;
+  dueOnly?: boolean;
+  maxItems?: number;
+}): SessionState {
+  const { catalog, cards, now, studyDay, timezone, manifestVersion, dueOnly, maxItems = 20 } =
+    params;
+  const catalogSet = new Set(catalog.map((w) => w.senseId));
+
+  const saved: Array<{ senseId: string; isDue: boolean; sortKey: number }> = [];
+  for (const [senseId, prog] of cards.entries()) {
+    if (!prog.inReviewBox || !catalogSet.has(senseId)) continue;
+    const due = !prog.fsrs || prog.fsrs.due <= now;
+    if (dueOnly && !due) continue;
+    saved.push({
+      senseId,
+      isDue: due,
+      sortKey: prog.fsrs?.due ?? prog.savedToReviewAt ?? prog.updatedAt,
+    });
+  }
+
+  // Due cards first (oldest due first), then recently saved
+  saved.sort((a, b) => {
+    if (a.isDue !== b.isDue) return a.isDue ? -1 : 1;
+    return a.sortKey - b.sortKey;
+  });
+
+  return {
+    sessionId: `rbox_${studyDay}_${now.toString(36)}`,
+    kind: "review_box",
+    routeLabel: "复习本",
+    studyDay,
+    timezone,
+    manifestVersion,
+    queue: saved.slice(0, maxItems).map((item) => ({ senseId: item.senseId, mode: "review" })),
+    cursor: 0,
+    revealed: false,
+    ratedInSession: [],
+    touchedInSession: [],
+    sessionRev: 1,
+    updatedAt: now,
+  };
 }
 
 /**
@@ -433,7 +690,7 @@ export function computeLearningStats(params: {
       if (a.type === "rate_good" || a.type === "rate_again") {
         todayReviewedSenses.add(a.senseId);
         todayTotalReviewActions++;
-      } else if (a.type === "browse") {
+      } else if (a.type === "browse" || a.type === "save_review") {
         todayNewSenses.add(a.senseId);
       }
     }

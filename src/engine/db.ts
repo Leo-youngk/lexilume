@@ -227,6 +227,15 @@ export class LexiLumeDB {
     return sess ?? null;
   }
 
+  async getSessionById(sessionId: string): Promise<SessionState | null> {
+    const db = await this.open();
+    const tx = db.transaction(STORES.sessions, "readonly");
+    const sess = (await reqToPromise(tx.objectStore(STORES.sessions).get(sessionId))) as
+      | SessionState
+      | undefined;
+    return sess ?? null;
+  }
+
   async saveActiveSession(session: SessionState): Promise<SessionState> {
     const db = await this.open();
     const tx = db.transaction([STORES.sessions, STORES.prefs], "readwrite");
@@ -235,10 +244,12 @@ export class LexiLumeDB {
     const prevPref = (await reqToPromise(prefStore.get("user"))) as
       | { key: string; value: Partial<UserPrefs> }
       | undefined;
+    const isLearn = (session.kind ?? "learn") === "learn";
     const nextPrefs: UserPrefs = {
       ...DEFAULT_PREFS,
       ...(prevPref?.value ?? {}),
       activeSessionId: session.sessionId,
+      activeLearnSessionId: isLearn ? session.sessionId : prevPref?.value?.activeLearnSessionId,
     };
     prefStore.put({ key: "user", value: nextPrefs });
     await txDone(tx);
@@ -580,6 +591,139 @@ export class LexiLumeDB {
     });
 
     return { session: nextSession, card: nextCard, action, deduplicated: false };
+  }
+
+  /**
+   * Single-transaction commit for saving an unfamiliar learning card into the optional Review Box
+   * ("不太会 · 存复习") and advancing cleanly to the next card. Fully undoable via snapshot Undo.
+   */
+  async commitSaveToReviewBox(params: {
+    actionId: string;
+    sessionId: string;
+    expectedRev: number;
+    sceneKey?: string;
+    sceneSentence?: string;
+    now?: number;
+  }): Promise<{
+    session: SessionState;
+    card: CardProgress;
+    action: ActionRecord;
+    deduplicated: boolean;
+  }> {
+    const now = params.now ?? Date.now();
+    const db = await this.open();
+    const tx = db.transaction([STORES.sessions, STORES.cards, STORES.actions], "readwrite");
+    const sessionStore = tx.objectStore(STORES.sessions);
+    const cardStore = tx.objectStore(STORES.cards);
+    const actionStore = tx.objectStore(STORES.actions);
+
+    const existingAction = (await reqToPromise(actionStore.get(params.actionId))) as
+      | ActionRecord
+      | undefined;
+    if (existingAction) {
+      const latestSession = (await reqToPromise(sessionStore.get(params.sessionId))) as SessionState;
+      const latestCard = (await reqToPromise(cardStore.get(existingAction.senseId))) as CardProgress;
+      await txDone(tx);
+      return { session: latestSession, card: latestCard, action: existingAction, deduplicated: true };
+    }
+
+    const session = (await reqToPromise(sessionStore.get(params.sessionId))) as
+      | SessionState
+      | undefined;
+    if (!session) throw new Error(`Session ${params.sessionId} not found`);
+    if (session.sessionRev !== params.expectedRev) {
+      tx.abort();
+      throw new RevisionConflictError(session);
+    }
+
+    const item = session.queue[session.cursor];
+    if (!item) throw new Error("Session cursor out of bounds");
+
+    const prevCard = (await reqToPromise(cardStore.get(item.senseId))) as CardProgress | undefined;
+    const nextCard: CardProgress = {
+      ...(prevCard ?? { senseId: item.senseId, lifecycle: "introduced", updatedAt: now }),
+      senseId: item.senseId,
+      lifecycle: prevCard?.lifecycle === "active" ? "active" : "introduced",
+      inReviewBox: true,
+      savedToReviewAt: now,
+      firstSeenStudyDay: prevCard?.firstSeenStudyDay ?? session.studyDay,
+      firstSeenAt: prevCard?.firstSeenAt ?? now,
+      lastSceneKey: params.sceneKey ?? prevCard?.lastSceneKey,
+      updatedAt: now,
+    };
+
+    const nextCursor = session.cursor + 1;
+    const nextTouched = session.touchedInSession.includes(item.senseId)
+      ? session.touchedInSession
+      : [...session.touchedInSession, item.senseId];
+
+    const nextSession: SessionState = {
+      ...session,
+      cursor: nextCursor,
+      revealed: false,
+      activeSceneId: undefined,
+      activeViewId: undefined,
+      touchedInSession: nextTouched,
+      sessionRev: session.sessionRev + 1,
+      completedAt: nextCursor >= session.queue.length ? now : undefined,
+      updatedAt: now,
+    };
+
+    const action: ActionRecord = {
+      actionId: params.actionId,
+      sessionId: session.sessionId,
+      studyDay: session.studyDay,
+      senseId: item.senseId,
+      mode: item.mode,
+      type: "save_review",
+      ts: now,
+      sceneKey: params.sceneKey,
+      sceneSentence: params.sceneSentence,
+      undone: false,
+      snapshot: {
+        prevCard: prevCard ? structuredClone(prevCard) : null,
+        prevSession: structuredClone(session),
+      },
+    };
+
+    cardStore.put(nextCard);
+    sessionStore.put(nextSession);
+    actionStore.put(action);
+    await txDone(tx);
+
+    this.broadcast({
+      type: "session_updated",
+      sessionRev: nextSession.sessionRev,
+      actionId: action.actionId,
+      ts: now,
+    });
+
+    return { session: nextSession, card: nextCard, action, deduplicated: false };
+  }
+
+  /**
+   * Direct toggle for adding or removing a sense in the optional Review Box (used from Review Box sheet & search preview).
+   */
+  async toggleReviewBox(senseId: string, inReviewBox: boolean, studyDay?: string): Promise<CardProgress> {
+    const now = Date.now();
+    const db = await this.open();
+    const tx = db.transaction(STORES.cards, "readwrite");
+    const store = tx.objectStore(STORES.cards);
+    const prev = (await reqToPromise(store.get(senseId))) as CardProgress | undefined;
+    const next: CardProgress = {
+      ...(prev ?? { senseId, lifecycle: "introduced", updatedAt: now }),
+      senseId,
+      lifecycle: prev?.lifecycle && prev.lifecycle !== "unseen" ? prev.lifecycle : "introduced",
+      inReviewBox,
+      savedToReviewAt: inReviewBox ? (prev?.savedToReviewAt ?? now) : undefined,
+      firstSeenStudyDay: prev?.firstSeenStudyDay ?? studyDay,
+      firstSeenAt: prev?.firstSeenAt ?? now,
+      updatedAt: now,
+    };
+    store.put(next);
+    await txDone(tx);
+    this.broadcast({ type: "session_updated", ts: now });
+    return next;
   }
 
   /**

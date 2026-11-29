@@ -147,6 +147,9 @@ export type CardLifecycle = "unseen" | "introduced" | "active";
 export interface CardProgress {
   senseId: string;
   lifecycle: CardLifecycle;
+  /** True when the learner explicitly saved this sense into their optional Review Box ("复习本"). */
+  inReviewBox?: boolean;
+  savedToReviewAt?: number;
   /** Study day YYYY-MM-DD when the sense first received a valid browse (>=800ms / tap / audio). */
   firstSeenStudyDay?: string;
   firstSeenAt?: number;
@@ -171,6 +174,7 @@ export interface CardProgress {
 }
 
 export type SessionCardMode = "new" | "review";
+export type SessionKind = "learn" | "review_box";
 
 export interface SessionQueueItem {
   senseId: string;
@@ -183,6 +187,11 @@ export interface SessionQueueItem {
 
 export interface SessionState {
   sessionId: string;
+  /** Separates default continuous learning stream from opt-in Review Box sessions. */
+  kind?: SessionKind;
+  /** Human-readable thematic label (e.g. "借还与交接", "B1 进阶", "复习本"). */
+  routeLabel?: string;
+  packId?: string;
   studyDay: string;
   timezone: string;
   manifestVersion: string;
@@ -204,7 +213,7 @@ export interface SessionState {
   updatedAt: number;
 }
 
-export type ActionType = "browse" | "skip" | "rate_good" | "rate_again";
+export type ActionType = "browse" | "skip" | "save_review" | "rate_good" | "rate_again";
 
 export interface ActionSnapshot {
   prevCard: CardProgress | null;
@@ -295,12 +304,20 @@ export interface UserPrefs {
   autoPlayNew: boolean;
   dailyNewLimit: number;
   maxDuePerSession: number;
+  /** Starting CEFR difficulty index (0=A1, 1=A2, 2=B1, 3=B2, 4=C1, 5=C2). */
+  startCefrIdx: number;
+  /** Optional topic filter key (null = all topics). */
+  selectedTopic: string | null;
+  /** Cards per continuous learning batch (never a hard daily lock). */
+  batchSize: number;
   solidSurfaceMode: boolean;
   aiEnabled: boolean;
   aiPaired: boolean;
   lastBackupAt?: number;
   personalCardsSinceBackup: number;
   activeSessionId?: string;
+  /** Preserves the main learning stream session while inside optional Review Box mode. */
+  activeLearnSessionId?: string;
 }
 
 export const DEFAULT_PREFS: UserPrefs = {
@@ -308,6 +325,9 @@ export const DEFAULT_PREFS: UserPrefs = {
   autoPlayNew: false,
   dailyNewLimit: 5,
   maxDuePerSession: 15,
+  startCefrIdx: 2, // B1 default so learners aren't spammed with A1 basics like Thursday
+  selectedTopic: null,
+  batchSize: 10,
   solidSurfaceMode: false,
   aiEnabled: true,
   aiPaired: false,

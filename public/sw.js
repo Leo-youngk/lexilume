@@ -4,7 +4,7 @@
  * - Controlled update: never forces skipWaiting() mid-session unless explicitly messaged
  */
 
-const SW_VERSION = "lexilume-v2.1";
+const SW_VERSION = "lexilume-v2.2";
 const SHELL_CACHE = `${SW_VERSION}-shell`;
 const LRU_MEDIA_CACHE = `${SW_VERSION}-lru-media`;
 const TODAY_PREFIX = "lexilume-today-";

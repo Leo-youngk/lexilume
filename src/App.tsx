@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, RefreshCw, Sparkles, Undo2 } from "lucide-react";
+import { ArrowLeft, Bookmark, BookOpen, Compass, RefreshCw, Sparkles, Undo2 } from "lucide-react";
 import { loadLexiLumeCatalog, type LexiLumeCatalog } from "./data/catalog";
 import {
   DEFAULT_PREFS,
@@ -15,10 +15,10 @@ import {
 import { audioController } from "./engine/audio";
 import { db, RevisionConflictError } from "./engine/db";
 import {
-  buildSessionQueue,
+  buildLearningSession,
+  buildReviewBoxSession,
   computeLearningStats,
   getLocalStudyDay,
-  VALID_BROWSE_MS,
 } from "./engine/fsrs";
 import {
   downloadAndVerifyTodayPack,
@@ -29,7 +29,8 @@ import {
 import type { ScenePayloadV1 } from "./schemas/scene";
 import { DetailSheet } from "./ui/DetailSheet";
 import { AddExpressionSheet, FreeSpeakSheet, SwitchSceneSheet } from "./ui/InputSheets";
-import { LibrarySheet } from "./ui/LibrarySheet";
+import { LibrarySheet, type LibraryTabId } from "./ui/LibrarySheet";
+import { ReviewBoxSheet } from "./ui/ReviewBoxSheet";
 import { StudyCard } from "./ui/StudyCard";
 
 const BACKUP_REMIND_MS = 7 * 24 * 60 * 60 * 1000;
@@ -58,6 +59,8 @@ export function App() {
   const [reversedPreview, setReversedPreview] = useState(false);
 
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryTab, setLibraryTab] = useState<LibraryTabId>("search");
+  const [reviewBoxOpen, setReviewBoxOpen] = useState(false);
   const [addExprOpen, setAddExprOpen] = useState(false);
   const [switchSceneOpen, setSwitchSceneOpen] = useState(false);
   const [freeSpeakOpen, setFreeSpeakOpen] = useState(false);
@@ -114,7 +117,7 @@ export function App() {
     const now = Date.now();
     const { studyDay, timezone } = getLocalStudyDay(now);
 
-    // Resume unfinished session across midnight/travel before starting a new one (Section 10, A05)
+    // Resume unfinished session cleanly (A05)
     if (activeSess && !activeSess.completedAt && activeSess.cursor < activeSess.queue.length) {
       setSession(activeSess);
       const packStatus = await inspectTodayPackStatus({
@@ -126,21 +129,17 @@ export function App() {
       return;
     }
 
-    const newToday = new Set(
-      actList
-        .filter((a) => !a.undone && a.studyDay === studyDay && a.type === "browse")
-        .map((a) => a.senseId),
-    ).size;
-
-    const fresh = buildSessionQueue({
+    // Default home stream = structured continuous learning (NEVER forces review cards!)
+    const fresh = buildLearningSession({
       catalog: cat.words,
+      topics: cat.topics,
+      cefrLabels: cat.cefr,
       cards: cMap,
       prefs: p,
       now,
       studyDay,
       timezone,
       manifestVersion: cat.manifest.version,
-      newIntroducedToday: newToday,
     });
     await db.saveActiveSession(fresh);
     setSession(fresh);
@@ -473,10 +472,9 @@ export function App() {
     setSubmitting(true);
     audioController.stop();
     try {
-      const dwellMs = Date.now() - cardShownAtRef.current;
-      const validBrowse =
-        currentItem.mode === "new" &&
-        (dwellMs >= VALID_BROWSE_MS || cardInteractedRef.current || session.revealed);
+      // Any intentional Next-button click or >=48px upward swipe on a learning card marks it seen
+      // so fast learners who already know a word immediately progress to the next group without looping.
+      const validBrowse = currentItem.mode === "new";
       const res = await db.commitAdvanceCard({
         actionId: makeActionId(),
         sessionId: session.sessionId,
@@ -553,39 +551,174 @@ export function App() {
     }
   };
 
+  const reviewBoxCount = useMemo(() => {
+    let n = 0;
+    for (const c of cards.values()) {
+      if (c.inReviewBox) n++;
+    }
+    return n;
+  }, [cards]);
+
+  const isReviewBoxMode = session?.kind === "review_box";
+
+  const handleSaveToReview = async () => {
+    if (!session || !currentItem || submitting) return;
+    setSubmitting(true);
+    audioController.stop();
+    try {
+      const res = await db.commitSaveToReviewBox({
+        actionId: makeActionId(),
+        sessionId: session.sessionId,
+        expectedRev: session.sessionRev,
+        sceneKey: activeSceneKey,
+        sceneSentence: activeSceneSentence,
+      });
+      setSession(res.session);
+      setCards((prev) => new Map(prev).set(res.card.senseId, res.card));
+      setActions((prev) => [...prev, res.action]);
+      showToast("已存入「复习本」，想复习时点右上角即可。");
+    } catch (err) {
+      if (err instanceof RevisionConflictError && catalog) {
+        await reloadDbState(catalog);
+      } else {
+        showToast("保存失败，请重试。");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleToggleReviewBox = async (senseId: string, inReviewBox: boolean) => {
+    const { studyDay } = getLocalStudyDay();
+    const updated = await db.toggleReviewBox(senseId, inReviewBox, studyDay);
+    setCards((prev) => new Map(prev).set(updated.senseId, updated));
+    showToast(inReviewBox ? "已存入「复习本」。" : "已移出「复习本」。");
+  };
+
+  const handleStartReviewBox = async (dueOnly: boolean) => {
+    if (!catalog) return;
+    const now = Date.now();
+    const { studyDay, timezone } = getLocalStudyDay(now);
+    const rSess = buildReviewBoxSession({
+      catalog: catalog.words,
+      cards,
+      now,
+      studyDay,
+      timezone,
+      manifestVersion: catalog.manifest.version,
+      dueOnly,
+    });
+    if (rSess.queue.length === 0) {
+      showToast("复习本里暂时没有待复习的词。");
+      return;
+    }
+    await db.saveActiveSession(rSess);
+    setSession(rSess);
+  };
+
+  const handleExitReviewBox = async () => {
+    if (!catalog) return;
+    const latestPrefs = await db.getPrefs();
+    if (latestPrefs.activeLearnSessionId) {
+      const prevLearn = await db.getSessionById(latestPrefs.activeLearnSessionId);
+      if (prevLearn && !prevLearn.completedAt && prevLearn.cursor < prevLearn.queue.length) {
+        await db.saveActiveSession(prevLearn);
+        setSession(prevLearn);
+        return;
+      }
+    }
+    await handleStartNewSession(false);
+  };
+
   const handleJumpToSense = async (senseId: string) => {
     if (!catalog) return;
     const now = Date.now();
     const { studyDay, timezone } = getLocalStudyDay(now);
-    const fresh = buildSessionQueue({
+    const remainingQueue =
+      session?.kind !== "review_box" && session
+        ? session.queue.slice(session.cursor).filter((q) => q.senseId !== senseId)
+        : [];
+    const fresh: SessionState = {
+      sessionId: `learn_${studyDay}_${now.toString(36)}`,
+      kind: "learn",
+      routeLabel: session?.routeLabel || "查词学习",
+      packId: session?.packId,
+      studyDay,
+      timezone,
+      manifestVersion: catalog.manifest.version,
+      queue: [{ senseId, mode: "new" }, ...remainingQueue],
+      cursor: 0,
+      revealed: false,
+      ratedInSession: [],
+      touchedInSession: [],
+      sessionRev: 1,
+      updatedAt: now,
+    };
+    await db.saveActiveSession(fresh);
+    setSession(fresh);
+  };
+
+  const handleStartPack = async (packId: string) => {
+    if (!catalog) return;
+    const now = Date.now();
+    const { studyDay, timezone } = getLocalStudyDay(now);
+    const fresh = buildLearningSession({
       catalog: catalog.words,
+      topics: catalog.topics,
+      cefrLabels: catalog.cefr,
       cards,
       prefs,
       now,
       studyDay,
       timezone,
       manifestVersion: catalog.manifest.version,
-      newIntroducedToday: stats.todayNewIntroduced,
-      forcedSenseIds: [senseId, ...(session?.queue.slice(session.cursor).map((q) => q.senseId).filter((id) => id !== senseId) ?? [])],
+      packId,
+      replayPack: true,
     });
     await db.saveActiveSession(fresh);
     setSession(fresh);
   };
 
-  const handleStartNewSession = async (reviewOnly = false) => {
+  const handleApplyRoute = async (patch: Partial<UserPrefs>) => {
     if (!catalog) return;
+    const mergedPrefs = await db.savePrefs(patch);
+    setPrefs(mergedPrefs);
     const now = Date.now();
     const { studyDay, timezone } = getLocalStudyDay(now);
-    const fresh = buildSessionQueue({
+    const fresh = buildLearningSession({
       catalog: catalog.words,
+      topics: catalog.topics,
+      cefrLabels: catalog.cefr,
+      cards,
+      prefs: mergedPrefs,
+      now,
+      studyDay,
+      timezone,
+      manifestVersion: catalog.manifest.version,
+    });
+    await db.saveActiveSession(fresh);
+    setSession(fresh);
+    showToast(`已切换路线：${fresh.routeLabel}`);
+  };
+
+  const handleStartNewSession = async (reviewOnly = false) => {
+    if (!catalog) return;
+    if (reviewOnly) {
+      await handleStartReviewBox(false);
+      return;
+    }
+    const now = Date.now();
+    const { studyDay, timezone } = getLocalStudyDay(now);
+    const fresh = buildLearningSession({
+      catalog: catalog.words,
+      topics: catalog.topics,
+      cefrLabels: catalog.cefr,
       cards,
       prefs,
       now,
       studyDay,
       timezone,
       manifestVersion: catalog.manifest.version,
-      newIntroducedToday: stats.todayNewIntroduced,
-      reviewOnly,
     });
     await db.saveActiveSession(fresh);
     setSession(fresh);
@@ -683,17 +816,47 @@ export function App() {
         {/* Whisper-quiet iOS Top Bar */}
         <header className="top-bar">
           <div className="top-bar-left">
-            {currentItem ? (
+            {isReviewBoxMode ? (
               <>
-                <span className={`mode-badge ${currentItem.mode}`} data-testid="mode-badge">
-                  {currentItem.mode === "review" ? "复习" : "新词"}
-                </span>
+                <button
+                  type="button"
+                  className="icon-pill-btn subtle"
+                  style={{ padding: "0 10px" }}
+                  data-testid="exit-review-box-btn"
+                  onClick={handleExitReviewBox}
+                >
+                  <ArrowLeft size={16} />
+                  <span>返回学词</span>
+                </button>
+                {currentItem && (
+                  <span className="progress-counter" data-testid="progress-counter">
+                    {Math.min(session!.cursor + 1, session!.queue.length)} / {session!.queue.length}
+                  </span>
+                )}
+              </>
+            ) : currentItem ? (
+              <>
+                <button
+                  type="button"
+                  className="route-pill-btn"
+                  data-testid="route-pill-btn"
+                  aria-label="切换学习路线"
+                  onClick={() => {
+                    setLibraryTab("route");
+                    setLibraryOpen(true);
+                  }}
+                >
+                  <Compass size={14} color="var(--accent)" />
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+                    {session?.routeLabel || "词库进阶"}
+                  </span>
+                </button>
                 <span className="progress-counter" data-testid="progress-counter">
                   {Math.min(session!.cursor + 1, session!.queue.length)} / {session!.queue.length}
                 </span>
               </>
             ) : (
-              <span className="mode-badge">本组完成</span>
+              <span className="mode-badge">{session?.routeLabel || "本组完成"}</span>
             )}
           </div>
 
@@ -702,23 +865,46 @@ export function App() {
               <button
                 type="button"
                 className="icon-pill-btn subtle"
+                style={{ padding: "0 10px" }}
                 data-testid="undo-btn"
                 aria-label="撤销上一步"
                 disabled={submitting}
                 onClick={handleUndo}
               >
-                <Undo2 size={17} />
+                <Undo2 size={16} />
                 <span>撤销</span>
+              </button>
+            )}
+            {!isReviewBoxMode && (
+              <button
+                type="button"
+                className="icon-pill-btn subtle"
+                style={{ padding: "0 10px" }}
+                data-testid="review-box-btn"
+                aria-label={`打开复习本，当前 ${reviewBoxCount} 个词`}
+                onClick={() => setReviewBoxOpen(true)}
+              >
+                <Bookmark size={16} />
+                <span>复习</span>
+                {reviewBoxCount > 0 && (
+                  <span className="review-box-count" data-testid="review-box-count">
+                    {reviewBoxCount}
+                  </span>
+                )}
               </button>
             )}
             <button
               type="button"
               className="icon-pill-btn"
+              style={{ padding: "0 11px" }}
               data-testid="library-btn"
               aria-label="打开词库与设置"
-              onClick={() => setLibraryOpen(true)}
+              onClick={() => {
+                setLibraryTab("search");
+                setLibraryOpen(true);
+              }}
             >
-              <BookOpen size={17} />
+              <BookOpen size={16} />
               <span>词库</span>
               {needsBackupReminder && <span className="backup-dot" aria-label="建议导出备份" />}
             </button>
@@ -738,6 +924,7 @@ export function App() {
               focusedRef={focusedRef}
               mode={currentItem.mode}
               revealed={session.revealed}
+              inReviewBox={!!cards.get(currentItem.senseId)?.inReviewBox}
               imageUrl={catalog.mediaImgUrl(currentEntry, "full")}
               accent={prefs.accent}
               audioPlaying={audioPlaying}
@@ -753,6 +940,8 @@ export function App() {
               onPlayWordAudio={handlePlayWordAudio}
               onPlaySentenceAudio={handlePlaySentenceAudio}
               onAdvanceSwipe={handleAdvanceSwipe}
+              onSaveToReview={handleSaveToReview}
+              onRemoveFromReview={() => handleToggleReviewBox(currentItem.senseId, false)}
               onRate={handleRate}
               onOpenSwitchScene={() => setSwitchSceneOpen(true)}
               onOpenFreeSpeak={() => setFreeSpeakOpen(true)}
@@ -762,9 +951,15 @@ export function App() {
           ) : (
             <div className="done-card" data-testid="session-done">
               <Sparkles size={36} color="var(--accent)" />
-              <h2>这一组刷完了</h2>
+              <h2>
+                {isReviewBoxMode
+                  ? "复习本这一轮完成啦"
+                  : `「${session.routeLabel || "这一组"}」刷完了`}
+              </h2>
               <p>
-                今日已复习 {stats.todayUniqueReviewed} 个不同义项，初见 {stats.todayNewIntroduced} 个新表达。
+                {isReviewBoxMode
+                  ? `今日已完成 ${stats.todayUniqueReviewed} 个复习义项。随时可以回到主屏继续畅学新词。`
+                  : `今日已新学 ${stats.todayNewIntroduced} 个词，复习本共收藏 ${reviewBoxCount} 个不太会的词。`}
               </p>
               {swUpdateReady && (
                 <button type="button" className="secondary-chip-btn" onClick={handleApplySwUpdate}>
@@ -772,22 +967,59 @@ export function App() {
                   <span>发现新版本内容，点此平滑切换</span>
                 </button>
               )}
-              <button
-                type="button"
-                className="primary-cta"
-                style={{ maxWidth: 260 }}
-                data-testid="start-next-session-btn"
-                onClick={() => handleStartNewSession(false)}
-              >
-                再来一组
-              </button>
-              <button
-                type="button"
-                className="secondary-chip-btn"
-                onClick={() => setLibraryOpen(true)}
-              >
-                去词库搜词或查看成效
-              </button>
+              {isReviewBoxMode ? (
+                <>
+                  <button
+                    type="button"
+                    className="primary-cta"
+                    style={{ maxWidth: 260 }}
+                    data-testid="back-to-learn-btn"
+                    onClick={handleExitReviewBox}
+                  >
+                    返回继续学新词
+                  </button>
+                  {reviewBoxCount > 0 && (
+                    <button
+                      type="button"
+                      className="secondary-chip-btn"
+                      onClick={() => handleStartReviewBox(false)}
+                    >
+                      再练一遍复习本 ({reviewBoxCount})
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="primary-cta"
+                    style={{ maxWidth: 260 }}
+                    data-testid="start-next-session-btn"
+                    onClick={() => handleStartNewSession(false)}
+                  >
+                    继续下一组新词
+                  </button>
+                  {reviewBoxCount > 0 && (
+                    <button
+                      type="button"
+                      className="secondary-chip-btn"
+                      onClick={() => setReviewBoxOpen(true)}
+                    >
+                      去复习本练练 ({reviewBoxCount} 个)
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="secondary-chip-btn"
+                    onClick={() => {
+                      setLibraryTab("route");
+                      setLibraryOpen(true);
+                    }}
+                  >
+                    切换学习路线 / 话题
+                  </button>
+                </>
+              )}
             </div>
           )}
         </main>
@@ -802,8 +1034,18 @@ export function App() {
         {/* Secondary Sheets */}
         {catalog && (
           <>
+            <ReviewBoxSheet
+              open={reviewBoxOpen}
+              onClose={() => setReviewBoxOpen(false)}
+              catalog={catalog}
+              cards={cards}
+              onStartReview={handleStartReviewBox}
+              onRemoveFromReview={(sid) => handleToggleReviewBox(sid, false)}
+            />
+
             <LibrarySheet
               open={libraryOpen}
+              initialTab={libraryTab}
               onClose={() => setLibraryOpen(false)}
               catalog={catalog}
               database={db}
@@ -815,6 +1057,9 @@ export function App() {
               offlineProgress={offlineProgress}
               storageInfo={storageInfo}
               onJumpToSense={handleJumpToSense}
+              onToggleReviewBox={handleToggleReviewBox}
+              onStartPack={handleStartPack}
+              onApplyRoute={handleApplyRoute}
               onOpenAddExpression={() => setAddExprOpen(true)}
               onDeletePersonalCard={async (sid) => {
                 await db.deletePersonalCard(sid);

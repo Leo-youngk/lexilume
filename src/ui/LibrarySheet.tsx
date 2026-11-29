@@ -1,7 +1,9 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Bookmark,
   CheckCircle2,
   CloudDownload,
+  Compass,
   Download,
   Info,
   Plus,
@@ -26,13 +28,15 @@ import {
   previewLexiLumeBackup,
   type BackupMergePreview,
 } from "../engine/backup";
+import { SCENARIO_PACKS } from "../engine/fsrs";
 import type { OfflinePackProgress } from "../engine/offlinePack";
 import { pairWithWorker } from "../ai/client";
 
-type TabId = "search" | "stats" | "offline" | "settings" | "about";
+export type LibraryTabId = "route" | "search" | "stats" | "offline" | "settings" | "about";
 
 interface Props {
   open: boolean;
+  initialTab?: LibraryTabId;
   onClose: () => void;
   catalog: LexiLumeCatalog;
   database: LexiLumeDB;
@@ -44,6 +48,9 @@ interface Props {
   offlineProgress: OfflinePackProgress;
   storageInfo: { persisted: boolean; usageMB?: number; quotaMB?: number };
   onJumpToSense: (senseId: string) => void;
+  onToggleReviewBox: (senseId: string, inReviewBox: boolean) => void;
+  onStartPack: (packId: string) => void;
+  onApplyRoute: (patch: Partial<UserPrefs>) => void;
   onOpenAddExpression: () => void;
   onDeletePersonalCard: (senseId: string) => void;
   onUpdatePrefs: (patch: Partial<UserPrefs>) => void;
@@ -54,6 +61,7 @@ interface Props {
 
 export function LibrarySheet({
   open,
+  initialTab = "search",
   onClose,
   catalog,
   database,
@@ -65,6 +73,9 @@ export function LibrarySheet({
   offlineProgress,
   storageInfo,
   onJumpToSense,
+  onToggleReviewBox,
+  onStartPack,
+  onApplyRoute,
   onOpenAddExpression,
   onDeletePersonalCard,
   onUpdatePrefs,
@@ -72,7 +83,7 @@ export function LibrarySheet({
   onBackupRestored,
   onStartNewSession,
 }: Props) {
-  const [tab, setTab] = useState<TabId>("search");
+  const [tab, setTab] = useState<LibraryTabId>(initialTab);
   const [query, setQuery] = useState("");
   const [excludeTexts, setExcludeTexts] = useState(false);
   const [importPreview, setImportPreview] = useState<BackupMergePreview | null>(null);
@@ -80,6 +91,10 @@ export function LibrarySheet({
   const [passphrase, setPassphrase] = useState("");
   const [pairing, setPairing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (open) setTab(initialTab);
+  }, [open, initialTab]);
 
   const searchResults = useMemo(() => {
     return catalog.search(query, 50);
@@ -140,7 +155,7 @@ export function LibrarySheet({
     <div className="sheet-backdrop" onClick={onClose} data-testid="library-sheet">
       <div className="sheet-panel full-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-header">
-          <h2 className="sheet-title">词库与设置</h2>
+          <h2 className="sheet-title">词库与学习路线</h2>
           <div style={{ display: "flex", gap: 6 }}>
             <button
               type="button"
@@ -162,6 +177,7 @@ export function LibrarySheet({
 
         <div className="sheet-tabs" role="tablist">
           {[
+            ["route", "学习路线"],
             ["search", `搜词 (${catalog.words.length})`],
             ["stats", "学习成效"],
             ["offline", "离线与备份"],
@@ -174,7 +190,7 @@ export function LibrarySheet({
               role="tab"
               aria-selected={tab === id}
               className={`sheet-tab-btn ${tab === id ? "active" : ""}`}
-              onClick={() => setTab(id as TabId)}
+              onClick={() => setTab(id as LibraryTabId)}
             >
               {label}
             </button>
@@ -186,6 +202,137 @@ export function LibrarySheet({
             <div className="feedback-card" style={{ fontSize: 13 }}>
               {statusMsg}
             </div>
+          )}
+
+          {tab === "route" && (
+            <>
+              <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700 }}>
+                  <Compass size={15} color="var(--accent)" />
+                  <span>核心情景专题（成组对照，即点即学）</span>
+                </div>
+                {SCENARIO_PACKS.map((pack) => {
+                  const seenCount = pack.senseIds.filter((id) => {
+                    const p = cards.get(id);
+                    return p && p.lifecycle !== "unseen";
+                  }).length;
+                  return (
+                    <button
+                      key={pack.id}
+                      type="button"
+                      className="list-item"
+                      data-testid={`route-pack-${pack.id}`}
+                      onClick={() => {
+                        onStartPack(pack.id);
+                        onClose();
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: 15 }}>{pack.title}</div>
+                        <div style={{ fontSize: 12, color: "var(--ink-secondary)", marginTop: 3 }}>
+                          {pack.subtitle}
+                        </div>
+                      </div>
+                      <span
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 600,
+                          color: seenCount >= pack.senseIds.length ? "var(--good)" : "var(--accent)",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {seenCount >= pack.senseIds.length
+                          ? "重温"
+                          : `${seenCount}/${pack.senseIds.length}`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </section>
+
+              <section className="example-box" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>全库系统进阶（CEFR 难度 + 话题）</div>
+
+                <div>
+                  <div style={{ fontSize: 12, color: "var(--ink-secondary)", marginBottom: 6 }}>
+                    起点难度（跳过过浅基础词，从该级别一路向上学）
+                  </div>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {catalog.cefr.map((lvl, idx) => (
+                      <button
+                        key={lvl}
+                        type="button"
+                        data-testid={`cefr-pick-${lvl}`}
+                        className={`sheet-tab-btn ${prefs.startCefrIdx === idx ? "active" : ""}`}
+                        onClick={() => onUpdatePrefs({ startCefrIdx: idx })}
+                      >
+                        {lvl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div style={{ fontSize: 12, color: "var(--ink-secondary)", marginBottom: 6 }}>
+                    每组词数（刷完可无限续下一组）
+                  </div>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    {[5, 10, 15].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        className={`sheet-tab-btn ${prefs.batchSize === n ? "active" : ""}`}
+                        onClick={() => onUpdatePrefs({ batchSize: n })}
+                      >
+                        {n} 词/组
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div style={{ fontSize: 12, color: "var(--ink-secondary)", marginBottom: 6 }}>
+                    专注话题（可选，留空为全部话题综合进阶）
+                  </div>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      className={`scene-mini-pill ${prefs.selectedTopic === null ? "active" : ""}`}
+                      onClick={() => onUpdatePrefs({ selectedTopic: null })}
+                    >
+                      全部话题
+                    </button>
+                    {catalog.topics.map(([key, labelZh]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        data-testid={`topic-pick-${key}`}
+                        className={`scene-mini-pill ${prefs.selectedTopic === key ? "active" : ""}`}
+                        onClick={() => onUpdatePrefs({ selectedTopic: key })}
+                      >
+                        {labelZh}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="primary-cta"
+                  data-testid="apply-route-btn"
+                  onClick={() => {
+                    onApplyRoute({
+                      startCefrIdx: prefs.startCefrIdx,
+                      selectedTopic: prefs.selectedTopic,
+                      batchSize: prefs.batchSize,
+                    });
+                    onClose();
+                  }}
+                >
+                  按当前路线开启新一组
+                </button>
+              </section>
+            </>
           )}
 
           {tab === "search" && (
@@ -249,18 +396,18 @@ export function LibrarySheet({
                 </div>
                 {searchResults.map((w) => {
                   const prog = cards.get(w.senseId);
+                  const saved = !!prog?.inReviewBox;
                   return (
-                    <button
-                      key={w.senseId}
-                      type="button"
-                      className="list-item"
-                      data-testid={`search-row-${w.entryId}`}
-                      onClick={() => {
-                        onJumpToSense(w.senseId);
-                        onClose();
-                      }}
-                    >
-                      <div style={{ minWidth: 0 }}>
+                    <div key={w.senseId} className="list-item" style={{ padding: "8px 10px 8px 14px" }}>
+                      <button
+                        type="button"
+                        style={{ flex: 1, minWidth: 0, textAlign: "left" }}
+                        data-testid={`search-row-${w.entryId}`}
+                        onClick={() => {
+                          onJumpToSense(w.senseId);
+                          onClose();
+                        }}
+                      >
                         <div style={{ fontWeight: 700, fontSize: 16 }}>
                           {w.word}
                           {w.isPersonal && (
@@ -268,19 +415,24 @@ export function LibrarySheet({
                               个人
                             </span>
                           )}
+                          <span style={{ fontSize: 11, fontWeight: 500, color: "var(--ink-tertiary)", marginLeft: 8 }}>
+                            {catalog.cefr[w.cefrIdx] || "B1"}
+                          </span>
                         </div>
                         <div style={{ fontSize: 13, color: "var(--ink-secondary)", marginTop: 2 }}>
                           {w.zh}
                         </div>
-                      </div>
-                      <span style={{ fontSize: 12, color: "var(--ink-tertiary)", whiteSpace: "nowrap" }}>
-                        {prog?.lifecycle === "active"
-                          ? "复习中"
-                          : prog?.lifecycle === "introduced"
-                            ? "明日首测"
-                            : catalog.cefr[w.cefrIdx] || "B1"}
-                      </span>
-                    </button>
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-pill-btn subtle"
+                        aria-label={saved ? `移出复习本 ${w.word}` : `存入复习本 ${w.word}`}
+                        style={saved ? { color: "var(--accent)", background: "var(--accent-soft)" } : undefined}
+                        onClick={() => onToggleReviewBox(w.senseId, !saved)}
+                      >
+                        <Bookmark size={16} fill={saved ? "currentColor" : "none"} />
+                      </button>
+                    </div>
                   );
                 })}
               </section>

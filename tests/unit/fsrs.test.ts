@@ -253,4 +253,82 @@ describe("FSRS-6 v2.1 scheduling & cross-scene metrics (A12)", () => {
     expect(stats.crossSceneRecall.validCount).toBe(1);
     expect(stats.crossSceneRecall.traces[0].sceneSentence).toContain("charger");
   });
+
+  it("builds continuous structured learning batches without ever dead-ending and isolates opt-in Review Box", async () => {
+    const { buildLearningSession, buildReviewBoxSession, SCENARIO_PACKS } = await import(
+      "../../src/engine/fsrs"
+    );
+    const catalog = [
+      ...SCENARIO_PACKS.flatMap((p, pi) =>
+        p.senseIds.map((sid, si) =>
+          makeWord(pi * 10 + si, { senseId: sid, entryId: sid, cefrIdx: 2, topicIdx: 14 }),
+        ),
+      ),
+      ...Array.from({ length: 25 }, (_, i) =>
+        makeWord(100 + i, { cefrIdx: i < 5 ? 0 : 2, topicIdx: i % 2 === 0 ? 2 : 14 }),
+      ),
+    ];
+    const topics: [string, string][] = Array.from({ length: 15 }, (_, i) => [`topic${i}`, `话题${i}`]);
+    const cefr = ["A1", "A2", "B1", "B2", "C1", "C2"];
+    const cards = new Map<string, CardProgress>();
+    const now = Date.UTC(2026, 10, 29, 10, 0, 0);
+
+    // 1. First batch starts with Scenario Pack 1 ("渗漏与状态变化")
+    const s1 = buildLearningSession({
+      catalog,
+      topics,
+      cefrLabels: cefr,
+      cards,
+      prefs: DEFAULT_PREFS,
+      now,
+      studyDay: "2026-11-29",
+      timezone: "UTC",
+      manifestVersion: "v2.1",
+    });
+    expect(s1.kind).toBe("learn");
+    expect(s1.routeLabel).toBe("渗漏与状态变化");
+    expect(s1.queue.every((q) => q.mode === "new")).toBe(true);
+
+    // Mark all Pack 1–3 words seen AND save 2 of them into Review Box
+    for (const sid of SCENARIO_PACKS.flatMap((p) => p.senseIds)) {
+      cards.set(sid, {
+        senseId: sid,
+        lifecycle: "introduced",
+        inReviewBox: sid === "wa:leak:s0" || sid === "wa:borrow:s0",
+        savedToReviewAt: now,
+        firstSeenStudyDay: "2026-11-29",
+        firstSeenAt: now,
+        updatedAt: now,
+      });
+    }
+
+    // 2. Next batch seamlessly moves to B1 continuous batches (skipping A1 words) and NEVER forces review cards!
+    const s2 = buildLearningSession({
+      catalog,
+      topics,
+      cefrLabels: cefr,
+      cards,
+      prefs: { ...DEFAULT_PREFS, startCefrIdx: 2, batchSize: 10 },
+      now,
+      studyDay: "2026-11-29",
+      timezone: "UTC",
+      manifestVersion: "v2.1",
+    });
+    expect(s2.queue.length).toBe(10);
+    expect(s2.queue.every((q) => q.mode === "new")).toBe(true);
+    // Ensure A1 words (100..104) were skipped since startCefrIdx=2 (B1)
+    expect(s2.queue.some((q) => q.senseId === "wa:w100:s0")).toBe(false);
+
+    // 3. Opt-in Review Box contains ONLY the 2 explicitly saved senses!
+    const rBox = buildReviewBoxSession({
+      catalog,
+      cards,
+      now,
+      studyDay: "2026-11-29",
+      timezone: "UTC",
+      manifestVersion: "v2.1",
+    });
+    expect(rBox.kind).toBe("review_box");
+    expect(rBox.queue.map((q) => q.senseId).sort()).toEqual(["wa:borrow:s0", "wa:leak:s0"]);
+  });
 });

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  BookmarkPlus,
+  Check,
   ChevronDown,
   ChevronUp,
   Info,
@@ -20,6 +22,7 @@ interface Props {
   focusedRef?: WordRef | null;
   mode: SessionCardMode;
   revealed: boolean;
+  inReviewBox: boolean;
   imageUrl: string | null;
   accent: Accent;
   audioPlaying: boolean;
@@ -35,6 +38,8 @@ interface Props {
   onPlayWordAudio: () => void;
   onPlaySentenceAudio: () => void;
   onAdvanceSwipe: () => void;
+  onSaveToReview: () => void;
+  onRemoveFromReview: () => void;
   onRate: (rating: "good" | "again") => void;
   onOpenSwitchScene: () => void;
   onOpenFreeSpeak: () => void;
@@ -44,9 +49,8 @@ interface Props {
 
 /**
  * Primary single-hand iOS learning card.
- * - New word: image/template + headword + concise zh; tap image/bar expands example & AI chips in-place
- * - Review unrevealed: image/template + spoiler-free cloze/context cue + single "核对答案" CTA
- * - Review revealed: inflection hint + full sentence + audio + AI chips + "再练一次 / 想起来了" (with 300ms tap shield)
+ * - Learning stream (mode="new"): effortless swipe/next + 1-tap "不太会 · 存复习" into optional Review Box
+ * - Review Box (mode="review"): spoiler-free blind recall -> reveal -> "再练一次 / 想起来了" (with 300ms tap shield)
  */
 export function StudyCard({
   senseId,
@@ -54,6 +58,7 @@ export function StudyCard({
   focusedRef,
   mode,
   revealed,
+  inReviewBox,
   imageUrl,
   accent,
   audioPlaying,
@@ -69,6 +74,8 @@ export function StudyCard({
   onPlayWordAudio,
   onPlaySentenceAudio,
   onAdvanceSwipe,
+  onSaveToReview,
+  onRemoveFromReview,
   onRate,
   onOpenSwitchScene,
   onOpenFreeSpeak,
@@ -365,7 +372,7 @@ export function StudyCard({
                       <Info size={15} />
                       <span>详情</span>
                     </button>
-                    {mode === "new" && (
+                    {mode === "new" ? (
                       <button
                         type="button"
                         className="secondary-chip-btn"
@@ -375,27 +382,54 @@ export function StudyCard({
                         <ChevronUp size={15} />
                         <span>收起</span>
                       </button>
+                    ) : (
+                      inReviewBox && (
+                        <button
+                          type="button"
+                          className="secondary-chip-btn"
+                          data-testid="remove-from-review-chip"
+                          onClick={onRemoveFromReview}
+                        >
+                          <Check size={15} />
+                          <span>已掌握 · 移出复习本</span>
+                        </button>
+                      )
                     )}
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Bottom Thumb Zone: Single Primary Action (New) or Two-Button Rating (Review Revealed) */}
+            {/* Bottom Thumb Zone: Effortless Discovery + 1-Tap Save to Review Box (Learn) OR Two-Button FSRS Rating (Review Box) */}
             <div className="thumb-zone">
               {mode === "new" ? (
                 <>
-                  <div className="swipe-hint-line">上滑或点下方进入下一张</div>
-                  <button
-                    type="button"
-                    className="primary-cta"
-                    data-testid="next-card-btn"
-                    disabled={submitting}
-                    onClick={triggerSwipeAdvance}
-                  >
-                    <span>下一张</span>
-                    <Sparkles size={17} />
-                  </button>
+                  <div className="swipe-hint-line">
+                    上滑直接看下一张 · 不太会的点左侧存进复习本
+                  </div>
+                  <div className="rating-row">
+                    <button
+                      type="button"
+                      className="rate-btn save-review"
+                      data-testid="save-review-btn"
+                      disabled={submitting}
+                      onClick={onSaveToReview}
+                    >
+                      <BookmarkPlus size={17} />
+                      <span>{inReviewBox ? "已在复习本" : "不太会 · 存复习"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="primary-cta"
+                      style={{ minHeight: 54 }}
+                      data-testid="next-card-btn"
+                      disabled={submitting}
+                      onClick={triggerSwipeAdvance}
+                    >
+                      <span>下一张</span>
+                      <Sparkles size={17} />
+                    </button>
+                  </div>
                 </>
               ) : (
                 <>
