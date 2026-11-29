@@ -1,0 +1,182 @@
+[
+  {
+    "senseId": "curated:pick_up:collect",
+    "entryId": "curated-pick-up",
+    "word": "pick up",
+    "uk": "/pɪk ʌp/",
+    "us": "/pɪk ʌp/",
+    "pos": "phr. v.",
+    "zh": "去取；到某处领取（已备好的物品）",
+    "en": "To go somewhere and collect something that is ready for you.",
+    "cefr": "A2",
+    "topic": "daily",
+    "tip": "宾语为名词时可放在中间或后面（pick up a package / pick a package up）；代词必须放中间（pick it up）。",
+    "separable": true,
+    "aliasesZh": ["取快递", "我来取快递", "拿快递", "去取东西", "取眼镜", "取包裹"],
+    "examples": [
+      {
+        "en": "I'm here to pick up a package.",
+        "zh": "我来取一个快递。",
+        "targetForm": "pick up"
+      },
+      {
+        "en": "Could you pick the package up from the front desk on your way back?",
+        "zh": "你回来路上能顺便去前台把包裹取了吗？",
+        "targetForm": "pick ... up"
+      }
+    ],
+    "col": ["pick up a package｜取快递", "pick up my glasses｜取眼镜", "pick up groceries｜顺路买菜"],
+    "syn": ["collect"],
+    "ant": ["drop off"]
+  },
+  {
+    "senseId": "curated:drop_off:leave",
+    "entryId": "curated-drop-off",
+    "word": "drop off",
+    "uk": "/drɒp ɒf/",
+    "us": "/drɑːp ɔːf/",
+    "pos": "phr. v.",
+    "zh": "顺路送去；放下；寄放",
+    "en": "To take something or someone to a place and leave them there.",
+    "cefr": "A2",
+    "topic": "daily",
+    "tip": "与 pick up 方向相反：drop off 是把东西送到柜台/地点放下，pick up 是从那里取走。",
+    "separable": true,
+    "aliasesZh": ["寄快递", "把东西送过去", "顺路放下", "放前台"],
+    "examples": [
+      {
+        "en": "I need to drop off a parcel at the counter before noon.",
+        "zh": "我得在中午前把一个包裹送到柜台寄走。",
+        "targetForm": "drop off"
+      },
+      {
+        "en": "She dropped the keys off with the receptionist.",
+        "zh": "她把钥匙顺路放到了前台那里。",
+        "targetForm": "dropped ... off"
+      }
+    ],
+    "col": ["drop off a parcel｜寄放包裹", "drop someone off｜顺路送某人"],
+    "syn": ["deliver", "leave"],
+    "ant": ["pick up"]
+  },
+  {
+    "senseId": "curated:run_out_of:deplete",
+    "entryId": "curated-run-out-of",
+    "word": "run out of",
+    "uk": "/rʌn aʊt əv/",
+    "us": "/rʌn aʊt əv/",
+    "pos": "phr. v.",
+    "zh": "用完；耗尽（存量归零）",
+    "en": "To finish a supply of something so that none is left.",
+    "cefr": "A2",
+    "topic": "daily",
+    "tip": "主语通常是人或地点（We ran out of milk）；也可以说物品本身用完了（The milk ran out）。",
+    "separable": false,
+    "aliasesZh": ["牛奶喝完了", "用光了", "没纸了", "断货了", "耗尽"],
+    "examples": [
+      {
+        "en": "We ran out of milk this morning, so the fridge is empty.",
+        "zh": "我们今天早上把牛奶喝光了，冰箱里一滴也不剩了。",
+        "targetForm": "ran out of"
+      },
+      {
+        "en": "The office printer just ran out of paper again.",
+        "zh": "办公室打印机刚才又没纸了。",
+        "targetForm": "ran out of"
+      }
+    ],
+    "col": ["run out of milk｜没牛奶了", "run out of paper｜没纸了", "run out of time｜没时间了"],
+    "syn": ["use up"],
+    "ant": ["stock up on"]
+  },
+  {
+    "senseId": "curated:level_off:stabilize",
+    "entryId": "curated-level-off",
+    "word": "level off",
+    "uk": "/ˈlevəl ɒf/",
+    "us": "/ˈlevəl ɔːf/",
+    "pos": "phr. v.",
+    "zh": "趋于平稳；停止上升或下降",
+    "en": "To stop rising or falling and stay at a steady level.",
+    "cefr": "B2",
+    "topic": "economy",
+    "tip": "常用于描述趋势线、价格、增长率在上升/下降一段后走平。",
+    "separable": false,
+    "aliasesZh": ["趋于平稳", "走平", "不再涨了"],
+    "examples": [
+      {
+        "en": "After a sharp rise in spring, housing prices began to level off.",
+        "zh": "春季大幅上涨之后，房价开始趋于平稳。",
+        "targetForm": "level off"
+      },
+      {
+        "en": "Daily active users climbed quickly and then levelled off around ten thousand.",
+        "zh": "日活用户快速攀升后，在一万左右趋于平稳。",
+        "targetForm": "levelled off"
+      }
+    ],
+    "col": ["prices level off｜价格趋稳", "growth levels off｜增速放缓走平"],
+    "syn": ["stabilize", "plateau"],
+    "ant": ["surge"]
+  },
+  {
+    "senseId": "curated:soaked:drenched",
+    "entryId": "curated-soaked",
+    "word": "soaked",
+    "uk": "/səʊkt/",
+    "us": "/soʊkt/",
+    "pos": "adj.",
+    "zh": "湿透的；浑身滴水的",
+    "en": "Completely wet, holding so much water that it drips.",
+    "cefr": "B1",
+    "topic": "daily",
+    "tip": "程度对比：damp 是微湿/受潮，wet 是湿了，soaked 是彻底湿透、往下滴水。",
+    "separable": false,
+    "aliasesZh": ["湿透了", "淋透了", "全身滴水"],
+    "examples": [
+      {
+        "en": "The towel is completely soaked and dripping water onto the floor.",
+        "zh": "毛巾已经彻底湿透，正往地板上滴水。",
+        "targetForm": "soaked"
+      },
+      {
+        "en": "We got soaked walking back from the station without an umbrella.",
+        "zh": "没带伞从车站走回来，我们全淋透了。",
+        "targetForm": "soaked"
+      }
+    ],
+    "col": ["get soaked｜淋透", "soaked through｜完全湿透"],
+    "syn": ["drenched"],
+    "ant": ["dry"]
+  },
+  {
+    "senseId": "curated:past:prep_motion",
+    "entryId": "curated-past",
+    "word": "past",
+    "uk": "/pɑːst/",
+    "us": "/pæst/",
+    "pos": "prep.",
+    "zh": "经过；从……旁走过",
+    "en": "Moving from one side of a place or person to the other without entering.",
+    "cefr": "A1",
+    "topic": "travel",
+    "tip": "与 toward（朝向某处但未必到达）和 into（跨过边界进入内部）区分：past 只经过外侧继续往前。",
+    "separable": false,
+    "aliasesZh": ["经过", "路过车站", "从旁边走过"],
+    "examples": [
+      {
+        "en": "She walked past the station without going inside.",
+        "zh": "她从车站旁经过，没有进去。",
+        "targetForm": "past"
+      },
+      {
+        "en": "Go past the bakery and turn left at the traffic light.",
+        "zh": "走过面包店，在红绿灯处左转。",
+        "targetForm": "past"
+      }
+    ],
+    "col": ["walk past｜走过", "drive past｜开车经过"],
+    "syn": ["by"],
+    "ant": ["into"]
+  }
+]

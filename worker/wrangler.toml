@@ -1,0 +1,28 @@
+name = "lexilume"
+main = "src/index.ts"
+compatibility_date = "2025-11-01"
+workers_dev = true
+
+[assets]
+directory = "../dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/media/v1/*"]
+
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "lexilume-media"
+
+[[kv_namespaces]]
+binding = "TASKS_KV"
+id = "bd4112466618474ea4c231c5f1ffa884"
+
+[vars]
+LLM_PROVIDER = "local"
+LLM_MODEL = "gpt-4.1-mini"
+DAILY_QUOTA = "120"
+
+# Set secrets via wrangler secret put (never commit secrets):
+#   npx wrangler secret put ACCESS_PASSPHRASE -c worker/wrangler.toml
+#   npx wrangler secret put SESSION_SECRET -c worker/wrangler.toml
+#   npx wrangler secret put LLM_API_KEY -c worker/wrangler.toml

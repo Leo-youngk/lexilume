@@ -1,0 +1,44 @@
+{
+  "name": "lexilume",
+  "version": "2.1.0",
+  "private": true,
+  "type": "module",
+  "description": "An offline-first visual English vocabulary PWA with illustrated word cards, interactive perspective/direction/state scenes, and FSRS-6 spaced repetition.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b && tsc -p tsconfig.worker.json --noEmit",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "sync:upstream": "tsx scripts/sync-word-atlas.ts",
+    "build:data": "tsx scripts/build-lexilume-data.ts",
+    "upload:r2": "tsx scripts/upload-r2-media.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "deploy": "npm run build && npx wrangler deploy -c worker/wrangler.toml"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "ts-fsrs": "5.4.2",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250214.0",
+    "@playwright/test": "^1.65.1",
+    "@testing-library/react": "^16.2.0",
+    "@types/node": "^22.13.0",
+    "@types/react": "^19.0.8",
+    "@types/react-dom": "^19.0.3",
+    "@vitejs/plugin-react": "^4.3.4",
+    "fake-indexeddb": "^6.0.0",
+    "jsdom": "^26.0.0",
+    "playwright": "^1.50.1",
+    "tsx": "^4.19.3",
+    "typescript": "~5.8.2",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.7"
+  }
+}
