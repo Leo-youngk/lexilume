@@ -8,6 +8,7 @@ import {
   type TaskStatusV1,
 } from "../../src/schemas/scene";
 import { evaluateLearnerAttemptLocally } from "../../src/ai/feedbackEvaluator";
+import { synthesizeRangeResponse } from "../../src/sw/rangeHelper";
 
 export interface KVNamespaceLike {
   get(key: string, type?: "text"): Promise<string | null>;
@@ -25,6 +26,15 @@ export interface R2ObjectLike {
 
 export interface R2BucketLike {
   get(key: string, options?: { range?: Headers }): Promise<R2ObjectLike | null>;
+  put?(
+    key: string,
+    value: ArrayBuffer | ReadableStream | string,
+    options?: { httpMetadata?: { contentType?: string; cacheControl?: string } },
+  ): Promise<unknown>;
+}
+
+export interface AssetsBindingLike {
+  fetch(req: Request): Promise<Response>;
 }
 
 export interface ExecutionContextLike {
@@ -32,6 +42,7 @@ export interface ExecutionContextLike {
 }
 
 export interface WorkerEnv {
+  ASSETS?: AssetsBindingLike;
   MEDIA_BUCKET?: R2BucketLike;
   TASKS_KV?: KVNamespaceLike;
   ACCESS_PASSPHRASE?: string;
@@ -42,6 +53,9 @@ export interface WorkerEnv {
   LLM_BASE_URL?: string;
   DAILY_QUOTA?: string;
 }
+
+const UPSTREAM_ATLAS_RAW_BASE =
+  "https://raw.githubusercontent.com/designfuchen/word-atlas/0f1bae41fe5428f0f44781e60282525407b5ae46/public/atlas";
 
 const MAX_INPUT_BYTES = 4096;
 const COOKIE_NAME = "lexilume_session";
@@ -126,44 +140,101 @@ async function checkAndIncrementQuota(env: WorkerEnv): Promise<{ allowed: boolea
 }
 
 /**
- * Serves immutable CC BY 4.0 media assets from R2 under same-origin `/media/v1/*`
- * with full HTTP 206 Range support so Safari / iOS audio never hits CORS or opaque caches.
+ * Serves immutable CC BY 4.0 media assets under same-origin `/media/v1/*`:
+ * 1) R2 bucket `lexilume-media` (with native HTTP 206 Range support)
+ * 2) Bundled static `ASSETS` (for local showcase files)
+ * 3) Lazy write-through hydration from pinned upstream `word-atlas@0f1bae41` into R2
+ *    so all 7,298 words' illustrations and UK/US/example audio work immediately on Day 1.
  */
-async function handleMediaRequest(req: Request, env: WorkerEnv, pathname: string): Promise<Response> {
-  if (!env.MEDIA_BUCKET) {
-    return new Response("Media bucket not bound", { status: 404 });
-  }
+async function handleMediaRequest(
+  req: Request,
+  env: WorkerEnv,
+  pathname: string,
+  ctx?: ExecutionContextLike,
+): Promise<Response> {
   const key = pathname.replace(/^\//, ""); // e.g. media/v1/img/leak.webp
   if (!/^media\/v1\/(img|thumb|audio\/(uk|us|ex|ex2))\/[a-z0-9-]+\.(webp|mp3)$/.test(key)) {
     return new Response("Invalid media key", { status: 400 });
   }
 
+  const contentType = key.endsWith(".mp3") ? "audio/mpeg" : "image/webp";
+  const cacheControl = "public, max-age=31536000, immutable";
   const rangeHeader = req.headers.get("range");
-  const obj = await env.MEDIA_BUCKET.get(key, rangeHeader ? { range: req.headers } : undefined);
-  if (!obj) {
-    return new Response("Not found", { status: 404 });
+
+  // 1. Check R2 bucket first
+  if (env.MEDIA_BUCKET) {
+    const obj = await env.MEDIA_BUCKET.get(key, rangeHeader ? { range: req.headers } : undefined);
+    if (obj) {
+      const headers = new Headers();
+      obj.writeHttpMetadata(headers);
+      headers.set("ETag", obj.httpEtag);
+      headers.set("Accept-Ranges", "bytes");
+      headers.set("Cache-Control", cacheControl);
+      if (!headers.has("Content-Type")) {
+        headers.set("Content-Type", contentType);
+      }
+
+      if (rangeHeader && obj.range && "offset" in obj.range) {
+        const start = obj.range.offset ?? 0;
+        const len = obj.range.length ?? obj.size - start;
+        const end = start + len - 1;
+        headers.set("Content-Range", `bytes ${start}-${end}/${obj.size}`);
+        headers.set("Content-Length", String(len));
+        return new Response(obj.body, { status: 206, headers });
+      }
+
+      headers.set("Content-Length", String(obj.size));
+      return new Response(obj.body, { status: 200, headers });
+    }
   }
 
-  const headers = new Headers();
-  obj.writeHttpMetadata(headers);
-  headers.set("ETag", obj.httpEtag);
-  headers.set("Accept-Ranges", "bytes");
-  headers.set("Cache-Control", "public, max-age=31536000, immutable");
-  if (!headers.has("Content-Type")) {
-    headers.set("Content-Type", key.endsWith(".mp3") ? "audio/mpeg" : "image/webp");
+  // 2. Check bundled static ASSETS (for pre-bundled showcase media)
+  if (env.ASSETS) {
+    const assetRes = await env.ASSETS.fetch(req);
+    const assetCt = assetRes.headers.get("content-type") || "";
+    if ((assetRes.status === 200 || assetRes.status === 206) && !assetCt.includes("text/html")) {
+      const headers = new Headers(assetRes.headers);
+      headers.set("Cache-Control", cacheControl);
+      headers.set("Accept-Ranges", "bytes");
+      return new Response(assetRes.body, { status: assetRes.status, headers });
+    }
   }
 
-  if (rangeHeader && obj.range && "offset" in obj.range) {
-    const start = obj.range.offset ?? 0;
-    const len = obj.range.length ?? obj.size - start;
-    const end = start + len - 1;
-    headers.set("Content-Range", `bytes ${start}-${end}/${obj.size}`);
-    headers.set("Content-Length", String(len));
-    return new Response(obj.body, { status: 206, headers });
-  }
+  // 3. Lazy write-through hydration from pinned upstream commit 0f1bae41 into R2
+  const relPath = key.slice("media/v1/".length);
+  try {
+    const upstreamRes = await fetch(`${UPSTREAM_ATLAS_RAW_BASE}/${relPath}`);
+    if (!upstreamRes.ok) {
+      return new Response("Not found", { status: 404 });
+    }
+    const buf = await upstreamRes.arrayBuffer();
+    if (buf.byteLength === 0) {
+      return new Response("Not found", { status: 404 });
+    }
 
-  headers.set("Content-Length", String(obj.size));
-  return new Response(obj.body, { status: 200, headers });
+    if (env.MEDIA_BUCKET?.put) {
+      const writePromise = env.MEDIA_BUCKET.put(key, buf.slice(0), {
+        httpMetadata: { contentType, cacheControl },
+      }).catch(() => undefined);
+      ctx?.waitUntil(writePromise);
+    }
+
+    const fullRes = new Response(buf, {
+      status: 200,
+      headers: {
+        "Content-Type": contentType,
+        "Content-Length": String(buf.byteLength),
+        "Accept-Ranges": "bytes",
+        "Cache-Control": cacheControl,
+      },
+    });
+    if (rangeHeader) {
+      return synthesizeRangeResponse(fullRes, rangeHeader);
+    }
+    return fullRes;
+  } catch {
+    return new Response("Media upstream unavailable", { status: 502 });
+  }
 }
 
 async function callStructuredLlm<T>(
@@ -230,9 +301,9 @@ export async function handleWorkerFetch(
 ): Promise<Response> {
   const url = new URL(req.url);
 
-  // 1. Same-origin R2 media proxy
-  if (url.pathname.startsWith("/media/v1/") && req.method === "GET") {
-    return handleMediaRequest(req, env, url.pathname);
+  // 1. Same-origin R2 + lazy-hydrating media proxy
+  if (url.pathname.startsWith("/media/v1/") && (req.method === "GET" || req.method === "HEAD")) {
+    return handleMediaRequest(req, env, url.pathname, ctx);
   }
 
   // 2. Auth endpoints
@@ -273,8 +344,11 @@ export async function handleWorkerFetch(
     });
   }
 
-  // 3. All remaining /api/* endpoints require valid auth (A25)
+  // 3. Static SPA asset fallback for non-/api/* routes
   if (!url.pathname.startsWith("/api/")) {
+    if (env.ASSETS) {
+      return env.ASSETS.fetch(req);
+    }
     return new Response("Not Found", { status: 404 });
   }
   const authed = await verifySessionCookie(req, env);

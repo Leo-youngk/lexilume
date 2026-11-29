@@ -15,7 +15,8 @@
     "upload:r2": "tsx scripts/upload-r2-media.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "deploy": "npm run build && npx wrangler deploy -c worker/wrangler.toml"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

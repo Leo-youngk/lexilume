@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["worker/src", "src/schemas"]
+  "include": ["worker/src", "src/schemas", "src/sw", "src/ai/feedbackEvaluator.ts"]
 }
